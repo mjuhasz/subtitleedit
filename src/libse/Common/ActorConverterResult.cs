@@ -14,5 +14,11 @@ namespace Nikse.SubtitleEdit.Core.Common
         /// color were applied - lets a caller tick or untick every line of one actor.
         /// </summary>
         public List<string> Actors { get; set; } = new List<string>();
+
+        /// <summary>
+        /// No colon in the paragraph reads as a speaker label - the conversion is a guess, to be
+        /// confirmed by the user rather than applied.
+        /// </summary>
+        public bool NotActor { get; set; }
     }
 }

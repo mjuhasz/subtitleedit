@@ -194,16 +194,20 @@ public partial class ConvertActorsViewModel : ObservableObject, IClosingCleanup
             return;
         }
 
-        var isChecked = result.Selected || !OnlyNames;
+        // a colon that doesn't read as a speaker label is listed for review, never pre-checked
+        var isChecked = !result.NotActor && (result.Selected || !OnlyNames);
         var updatedVm = new SubtitleLineViewModel(vm);
         updatedVm.Text = newText;
         updatedVm.Actor = newActor;
 
         // Converting to the actor column splits a two-speaker paragraph, so each row gets its own
-        // name; otherwise the row holds every speaker of the paragraph.
-        var rowActors = converter.ToActor
-            ? new List<string> { newActor }
-            : result.Actors;
+        // name; otherwise the row holds every speaker of the paragraph. A colon that doesn't read
+        // as a speaker label ("Little past 9:00,") names nobody, so it stays out of the actor picker.
+        var rowActors = result.NotActor
+            ? new List<string>()
+            : converter.ToActor
+                ? new List<string> { newActor }
+                : result.Actors;
 
         items.Add(new ConvertActorsDisplayItem(vm)
         {
@@ -227,7 +231,7 @@ public partial class ConvertActorsViewModel : ObservableObject, IClosingCleanup
                 IsChecked = isChecked,
                 IsNextParagraph = true,
                 UpdatedViewModel = nextVm,
-                Actors = new List<string> { nextVm.Actor },
+                Actors = result.NotActor ? new List<string>() : new List<string> { nextVm.Actor },
             });
         }
     }
