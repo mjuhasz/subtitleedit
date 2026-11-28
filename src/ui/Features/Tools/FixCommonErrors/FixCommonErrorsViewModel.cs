@@ -973,6 +973,8 @@ public partial class FixCommonErrorsViewModel : ObservableObject, IFixCallbacks
 
         FixUnneededPeriods.Language.RemoveUnneededPeriods = language.RemoveUnneededPeriods;
         FixUnneededPeriods.Language.UnneededPeriod = language.UnneededPeriod;
+        FixEllipsisStyle.Language.EllipsisStyle = language.EllipsisStyle;
+        FixEllipsisStyle.Language.UseUnicodeEllipsis = language.UseUnicodeEllipsis;
 
         FixCommas.Language.FixCommas = language.FixCommas;
 
@@ -1070,6 +1072,10 @@ public partial class FixCommonErrorsViewModel : ObservableObject, IFixCallbacks
                 string.Format(language.FixContinuationStyleX,
                     Se.Language.Options.Settings.GetContinuationStyleName(Enum.Parse<ContinuationStyle>(Se.Settings.General.ContinuationStyle))), string.Empty, 1, true,
                 nameof(FixContinuationStyle)),
+            // After the double dash and continuation style rules: they write "...", which this rule
+            // turns into "…" (before them, "Wait--" ended as "Wait..." and a dots continuation style
+            // undid the conversion on every run).
+            new(language.UseUnicodeEllipsis, language.UseUnicodeEllipsisExample, 1, true, nameof(FixEllipsisStyle)),
             new(language.FixMissingOpenBracket, language.FixMissingOpenBracketExample, 1, true, nameof(FixMissingOpenBracket)),
             new(language.FixCommonOcrErrors, language.FixOcrErrorExample, 1, true, nameof(FixCommonOcrErrors)),
             new(language.FixUppercaseIInsideLowercaseWords, language.FixUppercaseIInsideLowercaseWordsExample, 1, true, nameof(FixUppercaseIInsideWords)),
