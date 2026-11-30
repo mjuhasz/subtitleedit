@@ -48,4 +48,17 @@ public class FixDialogsOnOneLineTest
             Configuration.Settings.General.DialogStyle = old;
         }
     }
+
+    [Theory]
+    [InlineData("- <i>Ó, szivi, annyira szeretlek.</i>\n- Uramisten! - Ez Garret?", "- <i>Ó, szivi, annyira szeretlek.</i>\n- Uramisten!\n- Ez Garret?")]
+    [InlineData("{\\an8}- Mióta vagy Thétás?\n- Kérsz? - Nem, kösz.", "{\\an8}- Mióta vagy Thétás?\n- Kérsz?\n- Nem, kösz.")]
+    [InlineData("- Ha nem randidrog volt, akkor mi?\n- B12-vitamin.", "- Ha nem randidrog volt, akkor mi?\n- B12-vitamin.")]
+    [InlineData("- <i>I should have gone there…</i>\n- What? - …earlier.", "- <i>I should have gone there…</i>\n- What?\n- …earlier.")]
+    [InlineData("- What? - ...earlier.", "- What?\n- ...earlier.")]
+    [InlineData("- Nem!\n- Nem ő ölte meg Mickey-t.", "- Nem!\n- Nem ő ölte meg Mickey-t.")]
+    public void SplitsDashLineInsideMultiLineDialog(string input, string expected)
+    {
+        var result = Fix(input.Replace("\n", Environment.NewLine));
+        Assert.Equal(expected.Replace("\n", Environment.NewLine), result);
+    }
 }
