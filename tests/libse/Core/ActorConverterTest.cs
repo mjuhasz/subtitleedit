@@ -506,6 +506,17 @@ public class ActorConverterTest
         Assert.Equal("[Joe" + Environment.NewLine + "Smith] Hello.", result.Paragraph.Text);
     }
 
+    /// <summary>A bracket pair broken over two lines still reports its speaker for the actor picker.</summary>
+    [Fact]
+    public void MultiLineBracket_ToSquare_ReportsActor()
+    {
+        var c = new ActorConverter(new SubRip(), "en") { ToSquare = true };
+        var p = new Paragraph { Text = "(Joe" + Environment.NewLine + "Smith) Hello." };
+        var result = c.FixActors(p, '(', ')', null, null);
+        Assert.Equal("[Joe" + Environment.NewLine + "Smith] Hello.", result.Paragraph.Text);
+        Assert.Equal(new[] { "Joe Smith" }, result.Actors);
+    }
+
     [Fact]
     public void MultiLineBracket_ToActor()
     {
@@ -645,6 +656,15 @@ public class ActorConverterTest
         var result = c.FixActors(p, '[', ']', null, null);
         Assert.Equal(line1 + " " + line2, result.Paragraph.Actor);
         Assert.Equal("Hello.", result.Paragraph.Text);
+    }
+
+    [Fact]
+    public void MultiLineParentheses_LongMusicCue_ToSquare_IsConverted()
+    {
+        var c = new ActorConverter(new SubRip(), "en") { ToSquare = true };
+        var p = new Paragraph { Text = "(\"MILLIONAIRE'S HOLIDAY\"" + Environment.NewLine + "BY COMBUSTIBLE EDISON PLAYING)" };
+        var result = c.FixActors(p, '(', ')', null, null);
+        Assert.Equal("[\"MILLIONAIRE'S HOLIDAY\"" + Environment.NewLine + "BY COMBUSTIBLE EDISON PLAYING]", result.Paragraph.Text);
     }
 
     private static ActorConverterResult ColonToSquare(string text)

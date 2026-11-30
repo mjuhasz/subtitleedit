@@ -371,7 +371,7 @@ namespace Nikse.SubtitleEdit.Core.Common
                 }
 
                 var inner = text.Substring(startIdx + 1, endIdx - startIdx - 1);
-                // line breaks don't count, so CRLF and LF text get the same cap as the two-line branch in FixActors
+                // line breaks don't count, so CRLF and LF text get the same cap
                 if (inner.Count(c => c != '\r' && c != '\n') <= maxTagLength &&
                     inner.IndexOf(start) < 0 &&
                     (inner.Contains('\n') || inner.Contains('\r')))
@@ -403,8 +403,10 @@ namespace Nikse.SubtitleEdit.Core.Common
                 return new ActorConverterResult { Paragraph = paragraph, Skip = true };
             }
 
-            // Handle multi-line bracket: open bracket on line 1, close bracket on line 2
-            if (lines.Count == 2)
+            // Bracket to bracket with the open bracket on line 1 and the close bracket on line 2: only
+            // the brackets are swapped, whatever the length. The other conversions join a short pair
+            // onto one line above and leave a longer one (a parenthetical remark) alone.
+            if (lines.Count == 2 && (ToSquare || ToParentheses))
             {
                 var line1StartIdx = lines[0].IndexOf(start);
                 var line1EndIdx = lines[0].IndexOf(end);
@@ -424,25 +426,8 @@ namespace Nikse.SubtitleEdit.Core.Common
                         contentLine2 = SetCasing(_subtitleFormat, changeCasing, contentLine2);
                     }
 
-                    if (ToSquare)
-                    {
-                        lines[0] = lines[0].Substring(0, line1StartIdx) + '[' + contentLine1;
-                        lines[1] = contentLine2 + ']' + lines[1].Substring(line2EndIdx + 1);
-                    }
-                    else if (ToParentheses)
-                    {
-                        lines[0] = lines[0].Substring(0, line1StartIdx) + '(' + contentLine1;
-                        lines[1] = contentLine2 + ')' + lines[1].Substring(line2EndIdx + 1);
-                    }
-                    else if (ToActor)
-                    {
-                        lines[0] = (lines[0].Substring(0, line1StartIdx) + lines[0].Substring(line1StartIdx + 1)).Trim();
-                        lines[1] = (lines[1].Substring(0, line2EndIdx) + lines[1].Substring(line2EndIdx + 1)).Trim();
-                        p.Text = (lines[0] + Environment.NewLine + lines[1]).Trim();
-                        p.Actor = actor;
-                        return new ActorConverterResult { Paragraph = p, Selected = selected, Actors = new List<string> { actor } };
-                    }
-
+                    lines[0] = lines[0].Substring(0, line1StartIdx) + (ToSquare ? '[' : '(') + contentLine1;
+                    lines[1] = contentLine2 + (ToSquare ? ']' : ')') + lines[1].Substring(line2EndIdx + 1);
                     p.Text = lines[0] + Environment.NewLine + lines[1];
                     return new ActorConverterResult { Paragraph = p, Selected = selected, Actors = new List<string> { actor } };
                 }
