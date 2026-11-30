@@ -297,7 +297,7 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
                     string part0 = noTagLines[0];
                     string part1 = noTagLines[1];
                     if (part0.Length > 1 && "-—!?.…\")]♫♪".Contains(part0[part0.Length - 1]) &&
-                        part1.Length > 1 && (char.IsUpper(part1[0]) || "\"'♫♪{[(".Contains(part1[0])))
+                        part1.Length > 1 && IsDialogStart(part1))
                     {
                         text = text.Replace(" - ", Environment.NewLine + "- ");
                         if (char.IsLetter(part0[0]) || CharUtils.IsAsciiDigit(part0[0]))
@@ -369,7 +369,80 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
                 }
             }
 
+            if (text.Contains(" - ") && text.Contains(Environment.NewLine))
+            {
+                text = SplitDashLinesInMultiLineDialog(text);
+            }
+
             return text;
+        }
+
+        /// <summary>
+        /// A multi-line dialog where one dash line holds more than one speaker, e.g.
+        /// "- Hi!\n- Yes? - No." -> the second line is split into its own line as well.
+        /// </summary>
+        private static string SplitDashLinesInMultiLineDialog(string text)
+        {
+            var lines = text.SplitToLines();
+            var changed = false;
+            for (var i = 0; i < lines.Count; i++)
+            {
+                var line = lines[i];
+                if (!line.Contains(" - "))
+                {
+                    continue;
+                }
+
+                var noTags = HtmlUtil.RemoveHtmlTags(line, true).TrimStart();
+                var stripped = noTags;
+                if (stripped.StartsWith("{\\an", StringComparison.Ordinal))
+                {
+                    var end = stripped.IndexOf('}');
+                    stripped = end > 0 ? stripped.Substring(end + 1) : stripped;
+                }
+
+                if (!stripped.StartsWith('-'))
+                {
+                    continue;
+                }
+
+                var pos = 0;
+                var sb = new System.Text.StringBuilder();
+                while (true)
+                {
+                    var idx = line.IndexOf(" - ", pos, StringComparison.Ordinal);
+                    if (idx < 0)
+                    {
+                        break;
+                    }
+
+                    var before = HtmlUtil.RemoveHtmlTags(line.Substring(0, idx), true).TrimEnd();
+                    var after = HtmlUtil.RemoveHtmlTags(line.Substring(idx + 3), true).TrimStart();
+                    if (before.Length > 1 && "!?.…\")]♫♪".Contains(before[before.Length - 1]) &&
+                        IsDialogStart(after))
+                    {
+                        sb.Append(line, pos, idx - pos).Append(Environment.NewLine).Append("- ");
+                        pos = idx + 3;
+                        changed = true;
+                    }
+                    else
+                    {
+                        sb.Append(line, pos, idx + 3 - pos);
+                        pos = idx + 3;
+                    }
+                }
+
+                sb.Append(line, pos, line.Length - pos);
+                lines[i] = sb.ToString();
+            }
+
+            return changed ? string.Join(Environment.NewLine, lines) : text;
+        }
+
+        // Text that can begin a new dialog part: uppercase, opening quote/bracket/note, or a leading ellipsis ("…earlier.").
+        private static bool IsDialogStart(string s)
+        {
+            return s.Length > 1 && (char.IsUpper(s[0]) || "\"'♫♪{[(…".Contains(s[0]) || s.StartsWith("...", StringComparison.Ordinal));
         }
 
         public static bool IsPreviousTextEndOfParagraph(string prevText)
