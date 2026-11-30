@@ -404,8 +404,11 @@ namespace Nikse.SubtitleEdit.Core.Common
                 var line2StartIdx = lines[1].IndexOf(start);
                 var line2EndIdx = lines[1].IndexOf(end);
 
+                // Bracket to bracket only swaps the two brackets, so any length will do; the cap only
+                // keeps a long parenthetical remark from being turned into a name.
+                var swapOnly = ToSquare || ToParentheses;
                 if (line1StartIdx != -1 && line1EndIdx == -1 && line2EndIdx != -1 && line2StartIdx == -1 &&
-                    lines[0].Length - line1StartIdx - 1 + line2EndIdx <= maxTagLength)
+                    (swapOnly || lines[0].Length - line1StartIdx - 1 + line2EndIdx <= maxTagLength))
                 {
                     var contentLine1 = lines[0].Substring(line1StartIdx + 1);
                     var contentLine2 = lines[1].Substring(0, line2EndIdx);

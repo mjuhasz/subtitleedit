@@ -627,6 +627,15 @@ public class ActorConverterTest
         Assert.Equal("Hello.", result.Paragraph.Text);
     }
 
+    [Fact]
+    public void MultiLineParentheses_LongMusicCue_ToSquare_IsConverted()
+    {
+        var c = new ActorConverter(new SubRip(), "en") { ToSquare = true };
+        var p = new Paragraph { Text = "(\"MILLIONAIRE'S HOLIDAY\"" + Environment.NewLine + "BY COMBUSTIBLE EDISON PLAYING)" };
+        var result = c.FixActors(p, '(', ')', null, null);
+        Assert.Equal("[\"MILLIONAIRE'S HOLIDAY\"" + Environment.NewLine + "BY COMBUSTIBLE EDISON PLAYING]", result.Paragraph.Text);
+    }
+
     private static ActorConverterResult ColonToSquare(string text)
     {
         var c = new ActorConverter(new SubRip(), "en") { ToSquare = true };
