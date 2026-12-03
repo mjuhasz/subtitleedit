@@ -239,7 +239,7 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
                         var indexOfFontTag = newText.IndexOf("<font ", StringComparison.OrdinalIgnoreCase);
                         var isAfterAssTag = newText.Contains("{\\") && start > 0 && newText[start - 1] == '}';
                         var isAfterHyphen = start > 0 && newText[start - 1] == '-';
-                        var isAfterEllipsis = start >= 3 && newText.Substring(start - 3, 3) == "...";
+                        var isAfterEllipsis = (start >= 1 && newText[start - 1] == '…') || (start >= 3 && newText.Substring(start - 3, 3) == "...");
                         if (!isAfterAssTag && !isAfterEllipsis && !isAfterHyphen && start > 0 && !(Environment.NewLine + @" >[(♪♫¿'’").Contains(p.Text[start - 1]))
                         {
                             if (indexOfFontTag < 0 || start > newText.IndexOf('>', indexOfFontTag)) // font tags can contain "

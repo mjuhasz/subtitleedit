@@ -43,6 +43,14 @@ public class FixMissingSpacesTest
     }
 
     [Theory]
+    [InlineData("…\"Szex Rex\" néven volt.")]
+    [InlineData("...\"Szex Rex\" néven volt.")]
+    public void Quote_AfterLeadingEllipsis_NoSpaceInserted(string text)
+    {
+        Assert.Equal(text, Fix(text, "hu"));
+    }
+
+    [Theory]
     [InlineData("called de Heere, also two \"E\"'s.")]
     [InlineData("called de Heere, also two \"E\"’s.")]
     [InlineData("The main gate was located at a street\r\ncalled de Heere, also two \"E\"'s.")]
