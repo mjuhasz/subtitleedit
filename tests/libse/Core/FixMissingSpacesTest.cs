@@ -35,6 +35,22 @@ public class FixMissingSpacesTest
         return subtitle.Paragraphs[0].Text;
     }
 
+    // Closing single quote / guillemet directly after a comma needs no space
+    [Theory]
+    [InlineData("'No,' Elmer says. 'That's not it.'")]
+    [InlineData("\u2019No,\u2019 Elmer says.")]
+    [InlineData("\u00BBNein,\u00AB sagte er.")]
+    public void Comma_ClosingQuote_NoSpaceInserted(string text)
+    {
+        Assert.Equal(text, Fix(text));
+    }
+
+    [Fact]
+    public void Comma_MissingSpace_StillFixed()
+    {
+        Assert.Equal("Well, that's it", Fix("Well,that's it"));
+    }
+
     // Cluster 4: No space inserted between closing quote and Unicode ellipsis
     [Fact]
     public void Quote_UnicodeEllipsis_NoSpaceInserted()

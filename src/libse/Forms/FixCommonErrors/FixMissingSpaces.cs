@@ -44,7 +44,7 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
                 TwoLetterLanguageCode = callbacks.Language,
                 ContinuationStyle = Configuration.Settings.General.ContinuationStyle
             };
-            const string expectedChars = @"""”<.";
+            const string expectedChars = @"""”'’»«›‹<.";
             for (var i = 0; i < subtitle.Paragraphs.Count; i++)
             {
                 var p = subtitle.Paragraphs[i];
