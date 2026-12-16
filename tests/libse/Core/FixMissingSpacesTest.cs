@@ -83,6 +83,14 @@ public class FixMissingSpacesTest
     }
 
     [Fact]
+    public void Quote_FollowedByDoubleHyphen_NoSpaceInserted()
+    {
+        var text = "- [chuckling]" + System.Environment.NewLine + "- \"We're just\"--";
+        Assert.Equal(text, Fix(text));
+        Assert.Equal("\"We're just\"--", Fix("\"We're just\"--"));
+    }
+
+    [Fact]
     public void Quote_MissingSpacesAround_StillFixed()
     {
         Assert.Equal("Get a \"get out of jail free\" card.", Fix("Get a\"get out of jail free\"card."));

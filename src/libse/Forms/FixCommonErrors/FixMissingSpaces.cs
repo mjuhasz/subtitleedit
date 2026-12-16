@@ -249,7 +249,8 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
                             }
                         }
                         var isSuffixAfterQuote = end + 2 < newText.Length && newText[end + 1] == '-' && char.IsLetter(newText[end + 2]); // e.g. Hungarian "Tudom"-nek
-                        if (end < newText.Length - 2 && !isSuffixAfterQuote && !(Environment.NewLine + @" <,.!?:;])♪♫¿…'’").Contains(newText[end + 1]))
+                        var isDoubleHyphenAfterQuote = end + 2 < newText.Length && newText[end + 1] == '-' && newText[end + 2] == '-'; // interrupted speech, e.g. "We're just"--
+                        if (end < newText.Length - 2 && !isSuffixAfterQuote && !isDoubleHyphenAfterQuote &&!(Environment.NewLine + @" <,.!?:;])♪♫¿…'’").Contains(newText[end + 1]))
                         {
                             if (indexOfFontTag < 0 || end > newText.IndexOf('>', indexOfFontTag)) // font tags can contain "
                             {
