@@ -77,7 +77,7 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
                 var match = FixMissingSpacesReComma.Match(p.Text);
                 while (match.Success)
                 {
-                    var doFix = !expectedChars.Contains(p.Text[match.Index + 2]);
+                    var doFix = !expectedChars.Contains(p.Text[match.Index + 2]) && !IsClosingQuoteAfterComma(p.Text, match.Index + 2);
 
                     if (doFix && languageCode == "el" &&
                         (p.Text.Substring(match.Index).StartsWith("ό,τι", StringComparison.Ordinal) ||
@@ -239,8 +239,8 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
                         var indexOfFontTag = newText.IndexOf("<font ", StringComparison.OrdinalIgnoreCase);
                         var isAfterAssTag = newText.Contains("{\\") && start > 0 && newText[start - 1] == '}';
                         var isAfterHyphen = start > 0 && newText[start - 1] == '-';
-                        var isAfterEllipsis = start >= 3 && newText.Substring(start - 3, 3) == "...";
-                        if (!isAfterAssTag && !isAfterEllipsis && !isAfterHyphen && start > 0 && !(Environment.NewLine + @" >[(♪♫¿").Contains(p.Text[start - 1]))
+                        var isAfterEllipsis = (start >= 1 && newText[start - 1] == '…') || (start >= 3 && newText.Substring(start - 3, 3) == "...");
+                        if (!isAfterAssTag && !isAfterEllipsis && !isAfterHyphen && start > 0 && !(Environment.NewLine + @" >[(♪♫¿'’").Contains(p.Text[start - 1]))
                         {
                             if (indexOfFontTag < 0 || start > newText.IndexOf('>', indexOfFontTag)) // font tags can contain "
                             {
@@ -248,7 +248,9 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
                                 end++;
                             }
                         }
-                        if (end < newText.Length - 2 && !(Environment.NewLine + @" <,.!?:;])♪♫¿").Contains(newText[end + 1]))
+                        var isSuffixAfterQuote = end + 2 < newText.Length && newText[end + 1] == '-' && char.IsLetter(newText[end + 2]); // e.g. Hungarian "Tudom"-nek
+                        var isDoubleHyphenAfterQuote = end + 2 < newText.Length && newText[end + 1] == '-' && newText[end + 2] == '-'; // interrupted speech, e.g. "We're just"--
+                        if (end < newText.Length - 2 && !isSuffixAfterQuote && !isDoubleHyphenAfterQuote &&!(Environment.NewLine + @" <,.!?:;])♪♫¿…'’").Contains(newText[end + 1]))
                         {
                             if (indexOfFontTag < 0 || end > newText.IndexOf('>', indexOfFontTag)) // font tags can contain "
                             {
@@ -404,8 +406,68 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
                         callbacks.AddFixToListView(p, fixAction, oldText, p.Text);
                     }
                 }
+
+                //fix missing spaces after SDH closing bracket "]" - "[Slim]How" to "[Slim] How"
+                index = p.Text.IndexOf(']');
+                if (index >= 0 && p.Text.Length > 2)
+                {
+                    var newText = p.Text;
+                    while (index != -1 && index < newText.Length - 1)
+                    {
+                        var nextChar = newText[index + 1];
+
+                        // Add space if next char is a letter, digit, music symbol, or opening HTML tag
+                        if (Utilities.AllLettersAndNumbers.Contains(nextChar) || "♪♫#".Contains(nextChar) ||
+                            (nextChar == '<' && index + 2 < newText.Length && newText[index + 2] != '/'))
+                        {
+                            newText = newText.Insert(index + 1, " ");
+                            index++;
+                        }
+
+                        index = newText.IndexOf(']', index + 1);
+                    }
+                    if (newText != p.Text && callbacks.AllowFix(p, fixAction))
+                    {
+                        missingSpaces++;
+                        var oldText = p.Text;
+                        p.Text = newText;
+                        callbacks.AddFixToListView(p, fixAction, oldText, p.Text);
+                    }
+                }
             }
             callbacks.UpdateFixStatus(missingSpaces, Language.FixMissingSpaces);
+        }
+
+        /// <summary>
+        /// A single quote or guillemet right after a comma closes a quotation ("'No,' he said.")
+        /// when no letter or digit follows it. Before a word it opens a quotation or marks an
+        /// elision ("Yeah,'cause"), which still needs the space. « and ‹ only close a quotation
+        /// opened with » or › (German style); in French style they always open one.
+        /// </summary>
+        private static bool IsClosingQuoteAfterComma(string text, int quoteIndex)
+        {
+            var quote = text[quoteIndex];
+            if ("'’»«›‹".IndexOf(quote) < 0)
+            {
+                return false;
+            }
+
+            if (quoteIndex + 1 < text.Length && char.IsLetterOrDigit(text[quoteIndex + 1]))
+            {
+                return false;
+            }
+
+            if (quote == '«')
+            {
+                return text.LastIndexOf('»', quoteIndex) >= 0;
+            }
+
+            if (quote == '‹')
+            {
+                return text.LastIndexOf('›', quoteIndex) >= 0;
+            }
+
+            return true;
         }
 
         private static string FixSpaceAfter(string input, char fixSpaceAfterChar)
