@@ -37,7 +37,13 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
                     continue;
                 }
 
-                if (dialogSplitMerge.IsDialog(p.Text.SplitToLines()))
+                if (dialogSplitMerge.IsDialog(p.Text.SplitToLines()) || FixShortLinesAll.IsHyphenDialog(p.Text))
+                {
+                    continue;
+                }
+
+                // song lyrics: keep each lyric line on its own line
+                if (p.Text.Contains('♪') || p.Text.Contains('♫'))
                 {
                     continue;
                 }

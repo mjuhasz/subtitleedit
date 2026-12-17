@@ -12,6 +12,30 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
             public static string RemoveLineBreaks { get; set; } = "Remove line breaks in short texts with only one sentence";
         }
 
+        /// <summary>
+        /// Dialog (or lyrics sung by different singers): every line starts with a dialog hyphen.
+        /// Unlike <see cref="DialogSplitMerge.IsDialog"/>, the lines need no sentence ending.
+        /// </summary>
+        internal static bool IsHyphenDialog(string text)
+        {
+            var lines = text.SplitToLines();
+            if (lines.Count < 2)
+            {
+                return false;
+            }
+
+            foreach (var line in lines)
+            {
+                var trimmed = line.Trim();
+                if (!HtmlUtil.RemoveHtmlTags(trimmed, true).TrimStart().StartsWith('-'))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         public void Fix(Subtitle subtitle, IFixCallbacks callbacks)
         {
             var fixAction = Language.MergeShortLineAll;
@@ -31,6 +55,17 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
 
                     var s = HtmlUtil.RemoveHtmlTags(p.Text, true);
                     if (!s.Contains(Environment.NewLine) || s.Replace(Environment.NewLine, " ").Replace("  ", " ").CountCharacters(false) >= Configuration.Settings.General.MergeLinesShorterThan)
+                    {
+                        continue;
+                    }
+
+                    // song lyrics: keep each lyric line on its own line
+                    if (s.Contains('♪') || s.Contains('♫'))
+                    {
+                        continue;
+                    }
+
+                    if (IsHyphenDialog(p.Text))
                     {
                         continue;
                     }
