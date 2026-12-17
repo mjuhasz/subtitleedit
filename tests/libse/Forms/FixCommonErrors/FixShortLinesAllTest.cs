@@ -25,6 +25,25 @@ public class FixShortLinesAllTest
         Assert.Equal(text, Fix(text));
     }
 
+    [Theory]
+    [InlineData("- <i>And for a roof</i>\r\n- <i>The sky</i>")]
+    public void ItalicLyrics_AreNotMerged(string input)
+    {
+        var text = input.Replace("\r\n", Environment.NewLine);
+        Assert.Equal(text, Fix(text));
+    }
+
+    [Theory]
+    [InlineData("- And for a roof\r\n- The sky")]
+    [InlineData("- Hello.\r\n- Hi.")]
+    [InlineData("-And for a roof\r\n-The sky")]
+    [InlineData("<i>- And for a roof</i>\r\n<i>- The sky</i>")]
+    public void TwoDialogLines_AreNotMerged(string input)
+    {
+        var text = input.Replace("\r\n", Environment.NewLine);
+        Assert.Equal(text, Fix(text));
+    }
+
     [Fact]
     public void ShortNonSongLines_AreMerged()
     {
