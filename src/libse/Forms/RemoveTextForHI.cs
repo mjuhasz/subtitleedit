@@ -1021,7 +1021,32 @@ namespace Nikse.SubtitleEdit.Core.Forms
                 {
                     if (inputWithoutUnicodeReplace.Contains(removeIfTextContain))
                     {
-                        return string.Empty;
+                        if (!inputWithoutUnicodeReplace.Contains(Environment.NewLine))
+                        {
+                            return string.Empty;
+                        }
+
+                        // Multi-line: check if non-matching lines are independent dialog
+                        // (starting with a dialog dash: '-', U+2010, en or em dash - the latter
+                        // are normalized to "- " further down, #16726). If so, fall through to
+                        // per-line removal. Otherwise remove the entire entry (it's continuation lyrics).
+                        var hasDialogOnNonMatchingLine = false;
+                        foreach (var line in inputWithoutUnicodeReplace.SplitToLines())
+                        {
+                            var stripped = HtmlUtil.RemoveHtmlTags(line, true).TrimStart();
+                            if (!stripped.Contains(removeIfTextContain) && stripped.Length > 0 && "-\u2010\u2013\u2014".IndexOf(stripped[0]) >= 0)
+                            {
+                                hasDialogOnNonMatchingLine = true;
+                                break;
+                            }
+                        }
+
+                        if (!hasDialogOnNonMatchingLine)
+                        {
+                            return string.Empty;
+                        }
+
+                        break;
                     }
                 }
             }
@@ -1078,7 +1103,20 @@ namespace Nikse.SubtitleEdit.Core.Forms
                     strippedText += "?";
                 }
 
-                if (!StartsAndEndsWithHearImpairedTags(strippedText))
+                var shouldRemoveLine = StartsAndEndsWithHearImpairedTags(strippedText);
+                if (!shouldRemoveLine && Settings.RemoveWhereContains && Settings.RemoveIfTextContains != null)
+                {
+                    foreach (var removeIfTextContain in Settings.RemoveIfTextContains)
+                    {
+                        if (s.Contains(removeIfTextContain))
+                        {
+                            shouldRemoveLine = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (!shouldRemoveLine)
                 {
                     if (removedDialogInFirstLine && stSub.Pre.Contains("- "))
                     {
@@ -1148,6 +1186,14 @@ namespace Nikse.SubtitleEdit.Core.Forms
                     if (s.Contains("<i>") && !s.Contains("</i>") && st.Post.Contains("</i>"))
                     {
                         st.Post = st.Post.Replace("</i>", string.Empty);
+                    }
+
+                    if (lineNumber == 0 && parts.Count > 1)
+                    {
+                        if (st.Pre.Replace("♪", string.Empty).Replace("♫", string.Empty).Trim().Length == 0)
+                        {
+                            st.Pre = string.Empty;
+                        }
                     }
 
                     if (lineNumber == parts.Count - 1)
@@ -1342,9 +1388,8 @@ namespace Nikse.SubtitleEdit.Core.Forms
             var whiteSpaceOnlyChange = IsWhiteSpaceOnlyChange(originalAfterU2010Replace, text);
             if (input != text && !whiteSpaceOnlyChange)
             {
-                // insert spaces before "-"
-                text = text.Replace(Environment.NewLine + "- <i>", Environment.NewLine + "<i>- ");
-                text = text.Replace(Environment.NewLine + "-<i>", Environment.NewLine + "<i>- ");
+                // insert space after "-" when touching italic tag
+                text = text.Replace(Environment.NewLine + "-<i>", Environment.NewLine + "- <i>");
                 if (text.Length > 2 && text[0] == '-' && text[1] != ' ' && text[1] != '-')
                 {
                     text = text.Insert(1, " ");
