@@ -1,4 +1,5 @@
 using Nikse.SubtitleEdit.Core.Common;
+using Nikse.SubtitleEdit.Core.Enums;
 using Nikse.SubtitleEdit.Core.SubtitleFormats;
 using SkiaSharp;
 
@@ -17,6 +18,7 @@ public static class ConvertActorsHelper
             ToParentheses = toType == ConvertActorType.InlineParentheses,
             ToColon = toType == ConvertActorType.InlineColon,
             ToActor = toType == ConvertActorType.Actor,
+            DialogStyle = Configuration.Settings.General.DialogStyle,
         };
     }
 

@@ -1,4 +1,5 @@
 ﻿using Nikse.SubtitleEdit.Core.Dictionaries;
+using Nikse.SubtitleEdit.Core.Enums;
 using Nikse.SubtitleEdit.Core.SubtitleFormats;
 using SkiaSharp;
 using System;
@@ -25,6 +26,11 @@ namespace Nikse.SubtitleEdit.Core.Common
         public bool ToColon { get; set; }
         public bool ToActor { get; set; }
 
+        /// <summary>
+        /// Dashes put on dialog lines when inline actors are written (see FixActors with a colon).
+        /// The Convert actors dialog and batch convert pass the Dialog style setting.
+        /// </summary>
+        public DialogType DialogStyle { get; set; } = DialogType.DashBothLinesWithoutSpace;
 
         public ActorConverter(SubtitleFormat subtitleFormat, string languageCode)
         {
@@ -165,9 +171,11 @@ namespace Nikse.SubtitleEdit.Core.Common
                         continue;
                     }
 
-                    var keptHyphen = hasDialogHyphen && !s.StartsWith("-", StringComparison.Ordinal) ? "-" : string.Empty;
-                    var kept = hasItalic ? "<i>" + s + "</i>" : s;
-                    textLines.Add(posTag + keptHyphen + kept);
+                    // the line's own dash is rewritten in the Dialog style ("--" is not a dialog dash)
+                    var restyle = hasDialogHyphen && !s.StartsWith("--", StringComparison.Ordinal);
+                    var keptText = restyle ? RemoveDialogDash(s) : s;
+                    var kept = hasItalic ? "<i>" + keptText + "</i>" : keptText;
+                    textLines.Add(posTag + (restyle ? GetDialogDash(textLines.Count) : string.Empty) + kept);
                     continue;
                 }
 
@@ -206,7 +214,7 @@ namespace Nikse.SubtitleEdit.Core.Common
                         text = "<i>" + text + "</i>";
                     }
 
-                    var dialogHyphen = hasDialogHyphen ? "-" : string.Empty;
+                    var dialogHyphen = hasDialogHyphen ? GetDialogDash(textLines.Count) : string.Empty;
                     // no separator when the label stands alone on its line ("JOHN:" above the dialog)
                     var separator = text.Length == 0 ? string.Empty : " ";
                     textLines.Add(posTag + dialogHyphen + actor + separator + text);
@@ -250,6 +258,38 @@ namespace Nikse.SubtitleEdit.Core.Common
         /// pairs are part of the text - (hums "Let It Snow") - and are kept, trimming them would
         /// drop the closing quote from the converted line.
         /// </summary>
+        /// <summary>
+        /// The dash a dialog line starts with in the Dialog style setting: "-" or "- ", and none on
+        /// the first line for the second-line-only styles.
+        /// </summary>
+        private string GetDialogDash(int lineIndex)
+        {
+            switch (DialogStyle)
+            {
+                case DialogType.DashSecondLineWithSpace:
+                    return lineIndex == 0 ? string.Empty : "- ";
+                case DialogType.DashSecondLineWithoutSpace:
+                    return lineIndex == 0 ? string.Empty : "-";
+                case DialogType.DashBothLinesWithSpace:
+                    return "- ";
+                default:
+                    return "-";
+            }
+        }
+
+        /// <summary>
+        /// Removes a line's own dialog dash and the spaces after it.
+        /// </summary>
+        private static string RemoveDialogDash(string line)
+        {
+            if (line.StartsWith("-", StringComparison.Ordinal))
+            {
+                return line.Substring(1).TrimStart(' ');
+            }
+
+            return line;
+        }
+
         private static string TrimActor(string s)
         {
             var quoteCount = s.Count(c => c == '"');

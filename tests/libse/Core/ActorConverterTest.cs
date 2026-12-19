@@ -1,4 +1,5 @@
 ﻿using Nikse.SubtitleEdit.Core.Common;
+using Nikse.SubtitleEdit.Core.Enums;
 using Nikse.SubtitleEdit.Core.SubtitleFormats;
 
 namespace LibSETests.Core;
@@ -743,5 +744,38 @@ public class ActorConverterTest
     {
         var result = ColonToSquare("JOHN: Come this way!" + Environment.NewLine + "It's 9:00.");
         Assert.Equal("[JOHN] Come this way!" + Environment.NewLine + "It's 9:00.", result.Paragraph.Text);
+    }
+
+    [Theory]
+    [InlineData(DialogType.DashBothLinesWithSpace, "- [Joe] How are you?\n- [Jane] I'm fine.")]
+    [InlineData(DialogType.DashBothLinesWithoutSpace, "-[Joe] How are you?\n-[Jane] I'm fine.")]
+    [InlineData(DialogType.DashSecondLineWithSpace, "[Joe] How are you?\n- [Jane] I'm fine.")]
+    [InlineData(DialogType.DashSecondLineWithoutSpace, "[Joe] How are you?\n-[Jane] I'm fine.")]
+    public void ColonToSquare_DialogDashesFollowDialogStyle(DialogType style, string expected)
+    {
+        var c = new ActorConverter(new SubRip(), "en") { ToSquare = true, DialogStyle = style };
+        var p = new Paragraph { Text = "- Joe: How are you?" + Environment.NewLine + "-Jane: I'm fine." };
+        var result = c.FixActorsFromBeforeColon(p, ':', null, null);
+        Assert.Equal(expected.Replace("\n", Environment.NewLine), result.Paragraph.Text);
+    }
+
+    [Theory]
+    [InlineData(DialogType.DashBothLinesWithSpace, "- [JOHN] Come this way!\n- On my way.")]
+    [InlineData(DialogType.DashSecondLineWithoutSpace, "[JOHN] Come this way!\n-On my way.")]
+    public void ColonToSquare_KeptLineDashFollowsDialogStyle(DialogType style, string expected)
+    {
+        var c = new ActorConverter(new SubRip(), "en") { ToSquare = true, DialogStyle = style };
+        var p = new Paragraph { Text = "JOHN: Come this way!" + Environment.NewLine + "-On my way." };
+        var result = c.FixActorsFromBeforeColon(p, ':', null, null);
+        Assert.Equal(expected.Replace("\n", Environment.NewLine), result.Paragraph.Text);
+    }
+
+    [Fact]
+    public void ColonToSquare_DoubleDashLineIsNotADialogDash()
+    {
+        var c = new ActorConverter(new SubRip(), "en") { ToSquare = true, DialogStyle = DialogType.DashBothLinesWithSpace };
+        var p = new Paragraph { Text = "JOHN: Come this way!" + Environment.NewLine + "--and fast." };
+        var result = c.FixActorsFromBeforeColon(p, ':', null, null);
+        Assert.Equal("- [JOHN] Come this way!" + Environment.NewLine + "--and fast.", result.Paragraph.Text);
     }
 }
