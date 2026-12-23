@@ -923,7 +923,7 @@ public partial class CompareViewModel : ObservableObject
         PushUndo();
         _syncPoints.RemoveAll(p => p.LeftId == row.Left.Line?.Id && p.RightId == row.Right.Line?.Id);
         UpdateSyncPointCount();
-        CompareKeepingPlace(row.Left.Line?.Id, Rows.IndexOf(row));
+        CompareKeepingPlace(row);
     }
 
     [RelayCommand]
@@ -935,10 +935,10 @@ public partial class CompareViewModel : ObservableObject
             return;
         }
 
-        var lineId = SelectedRow?.Left.Line?.Id;
+        var row = SelectedRow;
         PushUndo();
         ResetSyncPoints();
-        CompareKeepingPlace(lineId);
+        CompareKeepingPlace(row);
     }
 
     [RelayCommand]
@@ -1018,7 +1018,7 @@ public partial class CompareViewModel : ObservableObject
             ShowSyncPointMessage(string.Format(Se.Language.File.CompareSyncPointSetXY, leftLine.Number, rightLine.Number));
         }
 
-        CompareKeepingPlace(leftId);
+        CompareKeepingPlace(Rows.FirstOrDefault(p => p.Left.Line?.Id == leftId));
     }
 
     /// <summary>Where the stretch that starts at <paramref name="leftIndex"/> ends: the next sync point's current line, or the end.</summary>
@@ -1175,7 +1175,7 @@ public partial class CompareViewModel : ObservableObject
         }
 
         SelectedCompareVisual = visual;
-        CompareKeepingPlace(SelectedRow?.Left.Line?.Id);
+        CompareKeepingPlace(SelectedRow);
     }
 
     /// <summary>The gutter arrow: a differing pair takes the reference's text and timing, a reference-only line is inserted.</summary>
@@ -1191,7 +1191,7 @@ public partial class CompareViewModel : ObservableObject
         {
             var inserted = new SubtitleLineViewModel(reference, generateNewId: true);
             var index = _leftLines.FindIndex(p => p.StartTime > inserted.StartTime);
-            ApplyEdit(inserted.Id, () =>
+            ApplyEdit(row, inserted.Id, () =>
             {
                 _leftLines.Insert(index < 0 ? _leftLines.Count : index, inserted);
                 return inserted;
@@ -1243,7 +1243,6 @@ public partial class CompareViewModel : ObservableObject
         }
 
         var number = line.Number;
-        var rowIndex = Rows.IndexOf(row);
         PushUndo();
         _leftLines.Remove(line);
         _editedIds.Remove(line.Id);
@@ -1254,7 +1253,7 @@ public partial class CompareViewModel : ObservableObject
 
         Renumber();
         AddChange(string.Format(Se.Language.File.CompareChangeDeletedX, number));
-        CompareKeepingPlace(null, rowIndex);
+        CompareKeepingPlace(row);
     }
 
     [RelayCommand]
@@ -1448,7 +1447,7 @@ public partial class CompareViewModel : ObservableObject
         _syncPoints.AddRange(state.SyncPoints);
         UpdateSyncPointCount();
         UpdatePendingChanges();
-        CompareKeepingPlace(SelectedRow?.Left.Line?.Id, SelectedRow == null ? 0 : Rows.IndexOf(SelectedRow));
+        CompareKeepingPlace(SelectedRow);
     }
 
     /// <summary>The current lines, edits included, for the main window to take over on Apply.</summary>
@@ -1461,14 +1460,14 @@ public partial class CompareViewModel : ObservableObject
             return;
         }
 
-        ApplyEdit(line.Id, () =>
+        ApplyEdit(row, line.Id, () =>
         {
             edit(line);
             return line;
         }, changeFormat);
     }
 
-    private void ApplyEdit(Guid lineId, Func<SubtitleLineViewModel> edit, string changeFormat)
+    private void ApplyEdit(CompareRow row, Guid lineId, Func<SubtitleLineViewModel> edit, string changeFormat)
     {
         PushUndo();
 
@@ -1477,7 +1476,7 @@ public partial class CompareViewModel : ObservableObject
         _editedIds.Add(lineId);
         Renumber();
         AddChange(string.Format(changeFormat, line.Number));
-        CompareKeepingPlace(lineId);
+        CompareKeepingPlace(row, lineId);
     }
 
     private void PushUndo()
@@ -1529,49 +1528,50 @@ public partial class CompareViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Re-runs the comparison after an edit without losing the user's place: the list keeps its
-    /// scroll offset, and the row showing <paramref name="lineId"/> - or, for a line that is gone,
-    /// the row now at <paramref name="fallbackIndex"/> - becomes the selected one.
+    /// Re-runs the comparison after a change without losing the user's place: the line of
+    /// <paramref name="row"/> (or <paramref name="insertedId"/>, for a line taken in from that row)
+    /// stays where it was on screen and is selected. When the view filters it out, or it is deleted,
+    /// the lines above stay put and the following ones move up into its place.
     /// </summary>
-    private void CompareKeepingPlace(Guid? lineId, int fallbackIndex = 0)
+    private void CompareKeepingPlace(CompareRow? row, Guid? insertedId = null)
     {
         var scrollViewer = RowsView?.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
         var offset = scrollViewer?.Offset;
 
-        // Where the changed line sits on screen. Rows are rebuilt, and with mixed row heights the
-        // old pixel offset points at other rows; the selected row then got scrolled to the edge
-        // of the view, or out of it (#17366). The line goes back to where it was instead.
-        double? lineTop = null;
-        if (lineId is { } changedId && Rows.FirstOrDefault(p => p.Left.Line?.Id == changedId) is { } changedRow &&
-            GetRowTop(changedRow, scrollViewer) is { } top &&
-            top >= 0 && top < scrollViewer!.Viewport.Height)
+        // Where the row sits on screen. Rows are rebuilt, and with mixed row heights the old pixel
+        // offset points at other rows; the selected row then got scrolled to the edge of the view,
+        // or out of it (#17366). A position out of view is only the list's estimate, so not used.
+        double? rowTop = null;
+        if (row != null && GetRowTop(row, scrollViewer) is { } top && top < scrollViewer!.Viewport.Height &&
+            top + RowsView!.ContainerFromItem(row)!.Bounds.Height > 0)
         {
-            lineTop = top;
+            rowTop = top;
         }
+
+        var leftId = insertedId ?? row?.Left.Line?.Id;
+        var rightId = row?.Right.Line?.Id;
+        var rowsAbove = Rows.Take(row == null ? 0 : Math.Max(0, Rows.IndexOf(row)))
+            .Reverse()
+            .Select(p => (LeftId: p.Left.Line?.Id, RightId: p.Right.Line?.Id))
+            .ToList();
 
         Compare();
 
-        var index = -1;
-        if (lineId is { } id)
+        if (Rows.Count == 0)
         {
-            for (var i = 0; i < Rows.Count; i++)
-            {
-                if (Rows[i].Left.Line?.Id == id)
-                {
-                    index = i;
-                    break;
-                }
-            }
+            return;
         }
 
+        var index = FindRowIndex(leftId, rightId);
         if (index < 0)
         {
-            index = Math.Clamp(fallbackIndex, 0, Math.Max(0, Rows.Count - 1));
+            var above = rowsAbove.Select(p => FindRowIndex(p.LeftId, p.RightId)).FirstOrDefault(i => i >= 0, -1);
+            index = Math.Min(above + 1, Rows.Count - 1);
         }
 
         Dispatcher.UIThread.Post(() =>
         {
-            if (scrollViewer != null && lineTop is { } t && index < Rows.Count)
+            if (scrollViewer != null && rowTop is { } t && index < Rows.Count)
             {
                 SelectedRow = Rows[index];
                 RowsView!.UpdateLayout();
@@ -1586,6 +1586,14 @@ public partial class CompareViewModel : ObservableObject
 
             SelectRow(index);
         }, DispatcherPriority.Loaded);
+    }
+
+    /// <summary>The row showing the current line <paramref name="leftId"/>, else the reference line <paramref name="rightId"/>, else -1.</summary>
+    private int FindRowIndex(Guid? leftId, Guid? rightId)
+    {
+        var row = (leftId == null ? null : Rows.FirstOrDefault(p => p.Left.Line?.Id == leftId)) ??
+                  (rightId == null ? null : Rows.FirstOrDefault(p => p.Right.Line?.Id == rightId));
+        return row == null ? -1 : Rows.IndexOf(row);
     }
 
     private async Task<bool> ConfirmDiscardChangesAsync()
