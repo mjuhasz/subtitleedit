@@ -2,6 +2,7 @@ using Nikse.SubtitleEdit.Core.Common;
 using Nikse.SubtitleEdit.Core.Forms.FixCommonErrors;
 using Nikse.SubtitleEdit.Core.Interfaces;
 using Nikse.SubtitleEdit.Core.SubtitleFormats;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -130,5 +131,26 @@ public class FixMissingSpacesTest
     public void SdhBracket_NoSpaceBeforeCloseTag()
     {
         Assert.Equal("<i>[whispers]</i>", Fix("<i>[whispers]</i>"));
+    }
+
+    // A dash on both lines is dialogue, even when the first line does not end a sentence
+    [Theory]
+    [InlineData("-erős széllökésekre és magas hullámokra\n-Tudtál róla?", "- erős széllökésekre és magas hullámokra\n- Tudtál róla?")]
+    [InlineData("-Mi atyánk, ki vagy a mennyekben,\n-Gyerünk már!", "- Mi atyánk, ki vagy a mennyekben,\n- Gyerünk már!")]
+    [InlineData("-Kell számítani a part menti területeken.\n-A kikötő zárva lesz, nem?", "- Kell számítani a part menti területeken.\n- A kikötő zárva lesz, nem?")]
+    [InlineData("<i>-and the waves</i>\n<i>-Did you know?</i>", "<i>- and the waves</i>\n<i>- Did you know?</i>")]
+    public void DashOnBothLines_SpaceAdded(string input, string expected)
+    {
+        Assert.Equal(expected.Replace("\n", Environment.NewLine), Fix(input.Replace("\n", Environment.NewLine), "hu"));
+    }
+
+    [Theory]
+    [InlineData("--and the waves\n--did you know")]
+    [InlineData("-5 degrees by day,\n-10 at night")]
+    [InlineData("-and the waves\ncrashing over")]
+    public void DashOnBothLines_NotDialog_Unchanged(string input)
+    {
+        var text = input.Replace("\n", Environment.NewLine);
+        Assert.Equal(text, Fix(text));
     }
 }

@@ -104,6 +104,19 @@ namespace Nikse.SubtitleEdit.Core.Common
             return sb.ToString().TrimEnd();
         }
 
+        /// <summary>
+        /// Two lines that both start with a dash are two speakers, even when the first line does
+        /// not end a sentence. "--" (interrupted speech) and "-5" (a negative number) do not count.
+        /// </summary>
+        internal static bool HasDashOnBothLines(List<string> lines) =>
+            lines.Count == 2 && lines.TrueForAll(StartsWithSpeakerDash);
+
+        private static bool StartsWithSpeakerDash(string line)
+        {
+            var s = HtmlUtil.RemoveHtmlTags(line, true).TrimStart();
+            return s.Length > 1 && s[0] == GetDashChar() && s[1] != GetDashChar() && !char.IsDigit(s[1]);
+        }
+
         public string AddSpaces(string input)
         {
             if (CannotBeDialog(input))
@@ -112,7 +125,7 @@ namespace Nikse.SubtitleEdit.Core.Common
             }
 
             var lines = input.SplitToLines();
-            if (!IsDialog(lines))
+            if (!IsDialog(lines) && !HasDashOnBothLines(lines))
             {
                 return input;
             }
