@@ -88,6 +88,10 @@ namespace Nikse.SubtitleEdit.Core.Common
         [GeneratedRegex(@"^((?:<[ibu]>)?(?:- ?)?(?:<[ibu]>)?…) +", RegexOptions.Multiline)]
         private static partial Regex RegexLeadingEllipsisSpaceGen();
         private static readonly Regex RegexLeadingEllipsisSpace = RegexLeadingEllipsisSpaceGen();
+
+        [GeneratedRegex(@"(?<=[^\s\-‐–—♪♫]) +(?=…(?:</(?:[ibu]|font)>)*\r?$)", RegexOptions.Multiline)]
+        private static partial Regex RegexTrailingEllipsisSpaceGen();
+        private static readonly Regex RegexTrailingEllipsisSpace = RegexTrailingEllipsisSpaceGen();
 #else
         private static readonly Regex NumberSeparatorNumberRegEx = new Regex(@"\b\d+[\.:;] \d+\b", RegexOptions.Compiled);
         private static readonly Regex RegexNumberSpacePeriod = new Regex(@"(\d) (\.)", RegexOptions.Compiled);
@@ -98,6 +102,7 @@ namespace Nikse.SubtitleEdit.Core.Common
         private static readonly Regex RegexArabicWawSpace = new Regex(@"\bو ", RegexOptions.Compiled);
         private static readonly Regex RegexLetterSpacePeriodSpaceLetter = new Regex(@"[a-z] \. [A-Z]", RegexOptions.Compiled);
         private static readonly Regex RegexLeadingEllipsisSpace = new Regex(@"^((?:<[ibu]>)?(?:- ?)?(?:<[ibu]>)?…) +", RegexOptions.Multiline | RegexOptions.Compiled);
+        private static readonly Regex RegexTrailingEllipsisSpace = new Regex(@"(?<=[^\s\-‐–—♪♫]) +(?=…(?:</(?:[ibu]|font)>)*\r?$)", RegexOptions.Multiline | RegexOptions.Compiled);
 #endif
 
         public static string[] VideoFileExtensions { get; } = { ".avi", ".mkv", ".wmv", ".mpg", ".mpeg", ".divx", ".mp4", ".asf", ".flv", ".mov", ".m4v", ".vob", ".ogv", ".webm", ".ts", ".tts", ".m2ts", ".mts", ".avs", ".mxf", ".m2v", ".hevc" };
@@ -2126,10 +2131,12 @@ namespace Nikse.SubtitleEdit.Core.Common
                 text = text.Remove(6, 1);
             }
 
-            // The single-character ellipsis, at the start of any line: "… Foo" => "…Foo"
+            // The single-character ellipsis, at the start of any line: "… Foo" => "…Foo",
+            // and at the end of any line: "Foo …" => "Foo…"
             if (text.Contains('…'))
             {
                 text = RegexLeadingEllipsisSpace.Replace(text, "$1");
+                text = RegexTrailingEllipsisSpace.Replace(text, string.Empty);
             }
 
             if (language != "fr") // special rules for French

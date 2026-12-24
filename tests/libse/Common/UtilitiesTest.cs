@@ -345,8 +345,23 @@ public class UtilitiesTest
     [InlineData("Igen.|… amennyire", "Igen.|…amennyire")]
     [InlineData("- Igen.|- … amennyire", "- Igen.|- …amennyire")]
     [InlineData("Várj… ne menj", "Várj… ne menj")]
-    [InlineData("tudod …", "tudod …")]
     public void RemoveUnneededSpaces_LeadingEllipsisCharacter(string input, string expected)
+    {
+        var text = input.Replace("|", Environment.NewLine);
+        Assert.Equal(expected.Replace("|", Environment.NewLine), Utilities.RemoveUnneededSpaces(text, "hu"));
+    }
+
+    // "|" stands for a line break.
+    [Theory]
+    [InlineData("tudod …", "tudod…")]
+    [InlineData("<i>Melynek összege …</i>", "<i>Melynek összege…</i>")]
+    [InlineData("<i><b>összege …</b></i>", "<i><b>összege…</b></i>")]
+    [InlineData("összege …|nem tudom", "összege…|nem tudom")]
+    [InlineData("- Várj …|- Mire …", "- Várj…|- Mire…")]
+    [InlineData("- …", "- …")]
+    [InlineData("Igen.|- …", "Igen.|- …")]
+    [InlineData("Várj … ne menj", "Várj … ne menj")]
+    public void RemoveUnneededSpaces_TrailingEllipsisCharacter(string input, string expected)
     {
         var text = input.Replace("|", Environment.NewLine);
         Assert.Equal(expected.Replace("|", Environment.NewLine), Utilities.RemoveUnneededSpaces(text, "hu"));
