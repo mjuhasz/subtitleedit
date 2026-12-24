@@ -84,6 +84,10 @@ namespace Nikse.SubtitleEdit.Core.Common
         [GeneratedRegex(@"[a-z] \. [A-Z]")]
         private static partial Regex RegexLetterSpacePeriodSpaceLetterGen();
         private static readonly Regex RegexLetterSpacePeriodSpaceLetter = RegexLetterSpacePeriodSpaceLetterGen();
+
+        [GeneratedRegex(@"^((?:<[ibu]>)?(?:- ?)?(?:<[ibu]>)?…) +", RegexOptions.Multiline)]
+        private static partial Regex RegexLeadingEllipsisSpaceGen();
+        private static readonly Regex RegexLeadingEllipsisSpace = RegexLeadingEllipsisSpaceGen();
 #else
         private static readonly Regex NumberSeparatorNumberRegEx = new Regex(@"\b\d+[\.:;] \d+\b", RegexOptions.Compiled);
         private static readonly Regex RegexNumberSpacePeriod = new Regex(@"(\d) (\.)", RegexOptions.Compiled);
@@ -93,6 +97,7 @@ namespace Nikse.SubtitleEdit.Core.Common
         private static readonly Regex RegexOrdinalTh = new Regex(@"([0456789]) (th)\b", RegexOptions.Compiled);
         private static readonly Regex RegexArabicWawSpace = new Regex(@"\bو ", RegexOptions.Compiled);
         private static readonly Regex RegexLetterSpacePeriodSpaceLetter = new Regex(@"[a-z] \. [A-Z]", RegexOptions.Compiled);
+        private static readonly Regex RegexLeadingEllipsisSpace = new Regex(@"^((?:<[ibu]>)?(?:- ?)?(?:<[ibu]>)?…) +", RegexOptions.Multiline | RegexOptions.Compiled);
 #endif
 
         public static string[] VideoFileExtensions { get; } = { ".avi", ".mkv", ".wmv", ".mpg", ".mpeg", ".divx", ".mp4", ".asf", ".flv", ".mov", ".m4v", ".vob", ".ogv", ".webm", ".ts", ".tts", ".m2ts", ".mts", ".avs", ".mxf", ".m2v", ".hevc" };
@@ -2119,6 +2124,12 @@ namespace Nikse.SubtitleEdit.Core.Common
             if (text.StartsWith("<i>... ", StringComparison.Ordinal))
             {
                 text = text.Remove(6, 1);
+            }
+
+            // The single-character ellipsis, at the start of any line: "… Foo" => "…Foo"
+            if (text.Contains('…'))
+            {
+                text = RegexLeadingEllipsisSpace.Replace(text, "$1");
             }
 
             if (language != "fr") // special rules for French

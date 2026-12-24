@@ -336,6 +336,22 @@ public class UtilitiesTest
         Assert.Equal(expected, Utilities.RemoveUnneededSpaces(input, language));
     }
 
+    // "|" stands for a line break.
+    [Theory]
+    [InlineData("… amennyire csak tudod", "…amennyire csak tudod")]
+    [InlineData("- … amennyire", "- …amennyire")]
+    [InlineData("<i>… amennyire</i>", "<i>…amennyire</i>")]
+    [InlineData("<i>- … amennyire</i>", "<i>- …amennyire</i>")]
+    [InlineData("Igen.|… amennyire", "Igen.|…amennyire")]
+    [InlineData("- Igen.|- … amennyire", "- Igen.|- …amennyire")]
+    [InlineData("Várj… ne menj", "Várj… ne menj")]
+    [InlineData("tudod …", "tudod …")]
+    public void RemoveUnneededSpaces_LeadingEllipsisCharacter(string input, string expected)
+    {
+        var text = input.Replace("|", Environment.NewLine);
+        Assert.Equal(expected.Replace("|", Environment.NewLine), Utilities.RemoveUnneededSpaces(text, "hu"));
+    }
+
     // ReverseNumbers exercises the internal ReverseString: digit groups of two or more must be
     // fully mirrored. Guards the span-based rewrite - reversing must read from the source
     // string, not in-place from the destination span (which starts zero-filled and would also
