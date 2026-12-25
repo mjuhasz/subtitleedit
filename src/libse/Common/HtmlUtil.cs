@@ -895,6 +895,19 @@ namespace Nikse.SubtitleEdit.Core.Common
 
                     break;
                 }
+
+                // <i>- Text</i> -> - <i>Text</i>, for italics closing on the same line
+                var line = lines[i];
+                if (!moved[i] && line.StartsWith("<i>-", StringComparison.Ordinal) && line.Contains("</i>"))
+                {
+                    var rest = line.Substring(4).TrimStart();
+                    if (rest.Length > 0 && rest[0] != '-' && rest[0] != '<' && !char.IsDigit(rest[0]))
+                    {
+                        lines[i] = "- <i>" + rest;
+                        moved[i] = true;
+                        anyMoved = true;
+                    }
+                }
             }
 
             if (!anyMoved)

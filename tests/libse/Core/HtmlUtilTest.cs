@@ -140,6 +140,12 @@ public class HtmlUtilTest
     [InlineData("<i>-</i>That looks healthy.\n-[man] <i>Carly, it's a girl.</i>", "- That looks healthy.\n- [man] <i>Carly, it's a girl.</i>")]
     [InlineData("<i>-</i>Yes.\n<i>-</i>No.", "- Yes.\n- No.")]
     [InlineData("- <i>Carly!</i>\n<i>- </i>What?", "- <i>Carly!</i>\n- What?")]
+    [InlineData("<i>- You're breaking the rules.</i>\n- [Mr. C] <i>Get to the point, retard!</i>", "- <i>You're breaking the rules.</i>\n- [Mr. C] <i>Get to the point, retard!</i>")]
+    [InlineData("- [Mr. C] <i>Get to the point!</i>\n<i>-You're breaking the rules.</i>", "- [Mr. C] <i>Get to the point!</i>\n- <i>You're breaking the rules.</i>")]
+    [InlineData("<i>- Yes.</i>\n<i>- No.</i>", "- <i>Yes.</i>\n- <i>No.</i>")]
+    [InlineData("<i>-[man] Yes.</i>\n- <i>No.</i>", "- [man] <i>Yes.</i>\n- <i>No.</i>")]
+    [InlineData("<i>--and then it stopped.</i>\n<i>Just like that.</i>", "<i>--and then it stopped.</i>\n<i>Just like that.</i>")]
+    [InlineData("<i>-5 degrees,</i>\n<i>and falling.</i>", "<i>-5 degrees,</i>\n<i>and falling.</i>")]
     public void DialogDash_MultiLine_ItalicDashMovedOutOfItalic(string input, string expected)
     {
         var s = input.Replace("\n", Environment.NewLine);
