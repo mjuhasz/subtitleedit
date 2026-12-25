@@ -135,6 +135,17 @@ public class HtmlUtilTest
         Assert.Equal(expected, HtmlUtil.FixInvalidItalicTags(s));
     }
 
+    [Theory]
+    [InlineData("-[man] <i>Carly, it's a girl.</i>\n<i>-</i>That looks like a healthy baby.", "- [man] <i>Carly, it's a girl.</i>\n- That looks like a healthy baby.")]
+    [InlineData("<i>-</i>That looks healthy.\n-[man] <i>Carly, it's a girl.</i>", "- That looks healthy.\n- [man] <i>Carly, it's a girl.</i>")]
+    [InlineData("<i>-</i>Yes.\n<i>-</i>No.", "- Yes.\n- No.")]
+    [InlineData("- <i>Carly!</i>\n<i>- </i>What?", "- <i>Carly!</i>\n- What?")]
+    public void DialogDash_MultiLine_ItalicDashMovedOutOfItalic(string input, string expected)
+    {
+        var s = input.Replace("\n", Environment.NewLine);
+        Assert.Equal(expected.Replace("\n", Environment.NewLine), HtmlUtil.FixInvalidItalicTags(s));
+    }
+
     // Cluster 3: Per-line italic merging (non-dialog only)
 
     [Fact]

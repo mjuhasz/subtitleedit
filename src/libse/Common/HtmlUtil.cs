@@ -870,6 +870,51 @@ namespace Nikse.SubtitleEdit.Core.Common
             "< / i>", "</I>", "< / I >", "< /I>", "</ I>", "< /I >", "</I >", "</ I >", "< / I>", "</i<", "</I<", "</I>"
         };
 
+        // <i>-</i>Text -> - Text (a dialog dash is never italic). Dash-only lines are handled by the caller.
+        private static string MoveItalicDialogDashesOutOfItalic(string text)
+        {
+            var lines = text.SplitToLines();
+            var moved = new bool[lines.Count];
+            var anyMoved = false;
+            for (var i = 0; i < lines.Count; i++)
+            {
+                foreach (var italicDash in new[] { "<i>-</i>", "<i>- </i>" })
+                {
+                    if (!lines[i].StartsWith(italicDash, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    var rest = lines[i].Substring(italicDash.Length).TrimStart();
+                    if (rest.Length > 0 && !char.IsDigit(rest[0])) // keep a minus sign together with its number
+                    {
+                        lines[i] = "- " + rest;
+                        moved[i] = true;
+                        anyMoved = true;
+                    }
+
+                    break;
+                }
+            }
+
+            if (!anyMoved)
+            {
+                return text;
+            }
+
+            // The cue is a dialog, so give the other dashes the same spacing: -[man] -> - [man]
+            for (var i = 0; i < lines.Count; i++)
+            {
+                var line = lines[i];
+                if (!moved[i] && line.Length > 1 && line[0] == '-' && line[1] != '-' && line[1] != ' ' && !char.IsDigit(line[1]))
+                {
+                    lines[i] = "- " + line.Substring(1);
+                }
+            }
+
+            return string.Join(Environment.NewLine, lines);
+        }
+
         /// <summary>
         /// Fix invalid or improperly formatted italic tags in the input HTML string.
         /// </summary>
@@ -931,6 +976,8 @@ namespace Nikse.SubtitleEdit.Core.Common
             text = text.Replace(")<i> ", ") <i>");
             text = text.Replace("] </i>", "] </i>");
             text = text.Replace(") </i>", ") </i>");
+
+            text = MoveItalicDialogDashesOutOfItalic(text);
 
             // Move <i> from inside bracket to after bracket close
             // [<i>operator] Yes, sir -> [operator] <i>Yes, sir
