@@ -2,6 +2,7 @@
 using Nikse.SubtitleEdit.Core.Interfaces;
 using System;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
 {
@@ -12,6 +13,8 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
             public static string UnneededPeriod { get; set; } = "Unneeded period";
             public static string RemoveUnneededPeriods { get; set; } = "Remove unneeded periods";
         }
+
+        private static readonly Regex SpacedEllipses = new Regex(@"(…|\.\.\.)(?: +(?:…|\.\.\.))+", RegexOptions.Compiled);
 
         public void Fix(Subtitle subtitle, IFixCallbacks callbacks)
         {
@@ -53,6 +56,8 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
                         {
                             procText = procText.Replace("….", "…");
                         }
+
+                        procText = MergeSpacedEllipses(procText);
                     }
 
                     var l = callbacks.Language;
@@ -89,6 +94,23 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
             }
 
             callbacks.UpdateFixStatus(removedCount, Language.RemoveUnneededPeriods);
+        }
+
+        /// <summary>
+        /// Merges ellipses separated only by spaces, e.g. left behind when an SDH cue between them is removed:
+        /// "but… …why" => "but… why". Line breaks are never crossed.
+        /// </summary>
+        private static string MergeSpacedEllipses(string input)
+        {
+            return SpacedEllipses.Replace(input, match =>
+            {
+                var ellipsis = match.Groups[1].Value;
+                var before = match.Index > 0 ? input[match.Index - 1] : '\n';
+                var end = match.Index + match.Length;
+                var isBetweenWords = (char.IsLetterOrDigit(before) || before == ',' || before == '"') &&
+                                     end < input.Length && char.IsLetterOrDigit(input[end]);
+                return isBetweenWords ? ellipsis + " " : ellipsis;
+            });
         }
 
         public static string RemoveDotAfterPunctuation(string input)
