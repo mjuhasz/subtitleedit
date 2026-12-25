@@ -220,4 +220,21 @@ public class RemoveTextForHITest
 
         Assert.Equal(expected.Replace("|", Environment.NewLine), remover.RemoveTextFromHearImpaired(text, "en"));
     }
+
+    // --- Dialog dashes after removing a cue on the second line ---
+
+    [Theory]
+    [InlineData("We're-- We're just gonna deal with this.|No, no, no, no. [shushes] Mom,", "We're-- We're just gonna deal with this.|No, no, no, no. Mom,")]
+    [InlineData("No. [shushes] Mom.|Stop. [shushes] Now.", "No. Mom.|Stop. Now.")]
+    [InlineData("We're-- We're done.|[shushes] Mom,", "We're-- We're done.|Mom,")]
+    [InlineData("- We're done.|[Mom] No.", "- We're done.|- No.")]
+    public void Brackets_DialogDashesOnlyForRealDialog(string input, string expected)
+    {
+        var remover = MakeRemover();
+        remover.Settings.RemoveTextBetweenSquares = true;
+
+        var text = input.Replace("|", Environment.NewLine);
+
+        Assert.Equal(expected.Replace("|", Environment.NewLine), remover.RemoveTextFromHearImpaired(text, "en"));
+    }
 }

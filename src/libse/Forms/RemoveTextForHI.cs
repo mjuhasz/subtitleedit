@@ -1137,7 +1137,10 @@ namespace Nikse.SubtitleEdit.Core.Forms
                         if (!IsHIDescription(removedText))
                         {
                             noOfNamesRemoved++;
-                            if (lineNumber > 0)
+
+                            // only a cue at the start of a line can mark a new speaker
+                            var removedAtStart = newText.Length == 0 || stSub.StrippedText[0] != newText[0];
+                            if (lineNumber > 0 && removedAtStart)
                             {
                                 noOfNamesRemovedNotInLineOne++;
                             }
@@ -1275,7 +1278,7 @@ namespace Nikse.SubtitleEdit.Core.Forms
 
             if (!text.StartsWith('-') && noOfNamesRemoved >= 1 && Utilities.GetNumberOfLines(text) == 2)
             {
-                if (input.Contains("-") || noOfNamesRemoved > 1)
+                if (HasLineStartingWithDialogDash(input) || noOfNamesRemoved > 1)
                 {
                     var lines = text.SplitToLines();
                     var part0 = lines[0].Trim().Replace("</i>", string.Empty).Trim();
@@ -1774,6 +1777,20 @@ namespace Nikse.SubtitleEdit.Core.Forms
             "whispers",
             "whistles",
         });
+
+        private static bool HasLineStartingWithDialogDash(string text)
+        {
+            foreach (var line in text.SplitToLines())
+            {
+                var s = HtmlUtil.RemoveHtmlTags(line, true).TrimStart();
+                if (s.StartsWith('-') && !s.StartsWith("--", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         private bool IsHIDescription(string text)
         {
