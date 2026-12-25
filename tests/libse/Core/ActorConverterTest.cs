@@ -778,4 +778,16 @@ public class ActorConverterTest
         var result = c.FixActorsFromBeforeColon(p, ':', null, null);
         Assert.Equal("- [JOHN] Come this way!" + Environment.NewLine + "--and fast.", result.Paragraph.Text);
     }
+
+    [Theory]
+    [InlineData("<i> -Bryan?</i>\n-BRYAN: Michelle. Michelle?", "- <i>Bryan?</i>\n- [bryan] Michelle. Michelle?")]
+    [InlineData("BRYAN: Michelle?\n<i> -Bryan?</i>", "- [bryan] Michelle?\n- <i>Bryan?</i>")]
+    [InlineData("BRYAN: Michelle?\n<i> --and fast.</i>", "- [bryan] Michelle?\n<i> --and fast.</i>")]
+    public void ColonToSquare_SpaceAfterItalicTagDoesNotHideTheDash(string text, string expected)
+    {
+        var c = new ActorConverter(new SubRip(), "en") { ToSquare = true, DialogStyle = DialogType.DashBothLinesWithSpace };
+        var p = new Paragraph { Text = text.Replace("\n", Environment.NewLine) };
+        var result = c.FixActorsFromBeforeColon(p, ':', ActorConverter.LowerCase, null);
+        Assert.Equal(expected.Replace("\n", Environment.NewLine), result.Paragraph.Text);
+    }
 }

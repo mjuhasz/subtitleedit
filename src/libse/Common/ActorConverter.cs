@@ -117,7 +117,7 @@ namespace Nikse.SubtitleEdit.Core.Common
             {
                 foreach (var line in lines)
                 {
-                    var stripped = StripPositionAndItalic(line.Trim());
+                    var stripped = StripPositionAndItalic(line.Trim()).TrimStart(' ');
                     if (stripped.StartsWith("-", StringComparison.Ordinal) && find(stripped) <= 0)
                     {
                         hasDialogHyphen = true;
@@ -172,8 +172,10 @@ namespace Nikse.SubtitleEdit.Core.Common
                     }
 
                     // the line's own dash is rewritten in the Dialog style ("--" is not a dialog dash)
-                    var restyle = hasDialogHyphen && !s.StartsWith("--", StringComparison.Ordinal);
-                    var keptText = restyle ? RemoveDialogDash(s) : s;
+                    // "<i> -Hi.</i>" - a space after the italic tag must not hide the dash
+                    var trimmed = s.TrimStart(' ');
+                    var restyle = hasDialogHyphen && !trimmed.StartsWith("--", StringComparison.Ordinal);
+                    var keptText = restyle ? RemoveDialogDash(trimmed) : s;
                     var kept = hasItalic ? "<i>" + keptText + "</i>" : keptText;
                     textLines.Add(posTag + (restyle ? GetDialogDash(textLines.Count) : string.Empty) + kept);
                     continue;
