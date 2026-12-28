@@ -38,6 +38,12 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
                     continue;
                 }
 
+                // A double dash marks an interrupted sentence, not a dialog
+                if (noHtml.Length > 1 && IsDash(noHtml[1]))
+                {
+                    continue;
+                }
+
                 var text = RemoveDash(oldText, noHtml, noHtml[0]);
                 if (oldText != text && callbacks.AllowFix(p, fixAction))
                 {

@@ -1323,7 +1323,7 @@ namespace Nikse.SubtitleEdit.Core.Common
                     var content = text.Substring(5, text.Length - 5 - endTag.Length);
                     text = "- " + beginTag + content + endTag;
                 }
-                else if (text.StartsWith("<i>-", StringComparison.Ordinal) && !text.StartsWith("<i>- ", StringComparison.Ordinal) && text.EndsWith(endTag, StringComparison.Ordinal))
+                else if (text.StartsWith("<i>-", StringComparison.Ordinal) && !text.StartsWith("<i>- ", StringComparison.Ordinal) && !text.StartsWith("<i>--", StringComparison.Ordinal) && text.EndsWith(endTag, StringComparison.Ordinal))
                 {
                     var content = text.Substring(4, text.Length - 4 - endTag.Length);
                     text = "- " + beginTag + content + endTag;
@@ -1360,7 +1360,7 @@ namespace Nikse.SubtitleEdit.Core.Common
                         var content = sl.Substring(5, sl.Length - 5 - endTag.Length);
                         text = fl + Environment.NewLine + "- " + beginTag + content + endTag;
                     }
-                    else if (!fl.Contains(beginTag) && !fl.Contains(endTag) && sl.StartsWith("<i>-", StringComparison.Ordinal) && !sl.StartsWith("<i>- ", StringComparison.Ordinal) && sl.EndsWith(endTag, StringComparison.Ordinal))
+                    else if (!fl.Contains(beginTag) && !fl.Contains(endTag) && sl.StartsWith("<i>-", StringComparison.Ordinal) && !sl.StartsWith("<i>- ", StringComparison.Ordinal) && !sl.StartsWith("<i>--", StringComparison.Ordinal) && sl.EndsWith(endTag, StringComparison.Ordinal))
                     {
                         var content = sl.Substring(4, sl.Length - 4 - endTag.Length);
                         text = fl + Environment.NewLine + "- " + beginTag + content + endTag;
@@ -1370,7 +1370,7 @@ namespace Nikse.SubtitleEdit.Core.Common
                         var content = fl.Substring(5, fl.Length - 5 - endTag.Length);
                         text = "- " + beginTag + content + endTag + Environment.NewLine + sl;
                     }
-                    else if (!sl.Contains(beginTag) && !sl.Contains(endTag) && fl.StartsWith("<i>-", StringComparison.Ordinal) && !fl.StartsWith("<i>- ", StringComparison.Ordinal) && fl.EndsWith(endTag, StringComparison.Ordinal))
+                    else if (!sl.Contains(beginTag) && !sl.Contains(endTag) && fl.StartsWith("<i>-", StringComparison.Ordinal) && !fl.StartsWith("<i>- ", StringComparison.Ordinal) && !fl.StartsWith("<i>--", StringComparison.Ordinal) && fl.EndsWith(endTag, StringComparison.Ordinal))
                     {
                         var content = fl.Substring(4, fl.Length - 4 - endTag.Length);
                         text = "- " + beginTag + content + endTag + Environment.NewLine + sl;
@@ -1418,7 +1418,7 @@ namespace Nikse.SubtitleEdit.Core.Common
                         var flContent = fl.Substring(5);
                         text = "- " + beginTag + flContent + Environment.NewLine + sl;
                     }
-                    else if (fl.StartsWith("<i>-", StringComparison.Ordinal) && !fl.StartsWith("<i>- ", StringComparison.Ordinal) && !fl.Contains(endTag) && !sl.StartsWith("-") && !sl.Contains(beginTag) && sl.EndsWith(endTag, StringComparison.Ordinal))
+                    else if (fl.StartsWith("<i>-", StringComparison.Ordinal) && !fl.StartsWith("<i>- ", StringComparison.Ordinal) && !fl.StartsWith("<i>--", StringComparison.Ordinal) && !fl.Contains(endTag) && !sl.StartsWith("-") && !sl.Contains(beginTag) && sl.EndsWith(endTag, StringComparison.Ordinal))
                     {
                         var flContent = fl.Substring(4);
                         text = "- " + beginTag + flContent + Environment.NewLine + sl;

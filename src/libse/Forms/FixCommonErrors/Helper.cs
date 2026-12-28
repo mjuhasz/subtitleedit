@@ -681,6 +681,15 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
 
         public static string RemoveSpacesBeginLineAfterEllipses(string line)
         {
+            if (line.StartsWith("{\\", StringComparison.Ordinal)) // {\an8}... foobar
+            {
+                var end = line.IndexOf('}');
+                if (end > 0)
+                {
+                    return line.Substring(0, end + 1) + RemoveSpacesBeginLineAfterEllipses(line.Substring(end + 1).TrimStart());
+                }
+            }
+
             if (line.StartsWith("... ", StringComparison.Ordinal))
             {
                 line = line.Remove(3, 1);

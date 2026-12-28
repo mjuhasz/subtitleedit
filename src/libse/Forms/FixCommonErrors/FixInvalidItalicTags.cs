@@ -134,7 +134,7 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
             var prefix = new StringBuilder();
 
             SkipItalicTags(segment, ref pos);
-            if (pos < segment.Length && segment[pos] == '-')
+            if (pos < segment.Length && segment[pos] == '-' && (pos + 1 >= segment.Length || segment[pos + 1] != '-'))
             {
                 var dashStart = pos;
                 pos++;

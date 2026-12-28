@@ -77,6 +77,16 @@ public class RemoveDialogFirstLineInNonDialogsTest
         Assert.Equal("<i>Hi there!</i>", Fix("<i>– Hi there!</i>"));
     }
 
+    [Theory]
+    [InlineData("--the last few hours on Friday.")]
+    [InlineData("——the last few hours on Friday.")]
+    [InlineData("<i>--the last few hours on Friday.</i>")]
+    [InlineData("{\\an8}--the last few hours on Friday.")]
+    public void KeepsLeadingDoubleDash(string input)
+    {
+        Assert.Equal(input, Fix(input));
+    }
+
     [Fact]
     public void KeepsText_WhenNoStartDash()
     {
