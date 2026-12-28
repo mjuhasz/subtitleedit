@@ -20,6 +20,28 @@ namespace Nikse.SubtitleEdit.Core.Common
         /// </summary>
         private static bool CannotBeDialog(string input) =>
             input != null && input.IndexOf(GetDashChar()) < 0 && input.IndexOf(GetAlternateDashChar()) < 0;
+
+        /// <summary>
+        /// True if a line starts with "--" (interrupted speech), ignoring HTML and ASSA tags.
+        /// </summary>
+        internal static bool HasLineStartingWithDoubleDash(string input)
+        {
+            if (input.IndexOf(GetDashChar()) < 0 && input.IndexOf(GetAlternateDashChar()) < 0)
+            {
+                return false;
+            }
+
+            foreach (var line in HtmlUtil.RemoveHtmlTags(input, true).SplitToLines())
+            {
+                var s = line.TrimStart();
+                if (s.Length > 1 && s[0] == s[1] && (s[0] == GetDashChar() || s[0] == GetAlternateDashChar()))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
         public static char GetAlternateDashChar() => '‐'; // Unicode En Dash (\u2010)
 
         public string FixDashesAndSpaces(string input)
@@ -51,6 +73,12 @@ namespace Nikse.SubtitleEdit.Core.Common
                 var l = lines[i];
                 var pre = GetStartTags(l);
                 l = l.Remove(0, pre.Length);
+                if (HasLineStartingWithDoubleDash(l))
+                {
+                    sb.AppendLine(pre + l);
+                    continue;
+                }
+
                 switch (DialogStyle)
                 {
                     case DialogType.DashBothLinesWithSpace:
@@ -136,6 +164,12 @@ namespace Nikse.SubtitleEdit.Core.Common
                 var l = lines[i];
                 var pre = GetStartTags(l);
                 l = l.Remove(0, pre.Length);
+                if (HasLineStartingWithDoubleDash(l))
+                {
+                    sb.AppendLine(pre + l);
+                    continue;
+                }
+
                 switch (DialogStyle)
                 {
                     case DialogType.DashBothLinesWithSpace:
@@ -187,6 +221,12 @@ namespace Nikse.SubtitleEdit.Core.Common
                 var l = lines[i];
                 var pre = GetStartTags(l);
                 l = l.Remove(0, pre.Length);
+                if (HasLineStartingWithDoubleDash(l))
+                {
+                    sb.AppendLine(pre + l);
+                    continue;
+                }
+
                 switch (DialogStyle)
                 {
                     case DialogType.DashBothLinesWithSpace:
@@ -224,7 +264,7 @@ namespace Nikse.SubtitleEdit.Core.Common
 
         public string FixDashes(string input, Paragraph p, Paragraph prev)
         {
-            if (CannotBeDialog(input))
+            if (CannotBeDialog(input) || HasLineStartingWithDoubleDash(input))
             {
                 return input;
             }
@@ -325,7 +365,7 @@ namespace Nikse.SubtitleEdit.Core.Common
 
         public string FixDashes(string input)
         {
-            if (CannotBeDialog(input))
+            if (CannotBeDialog(input) || HasLineStartingWithDoubleDash(input))
             {
                 return input;
             }

@@ -876,6 +876,11 @@ namespace Nikse.SubtitleEdit.Core.Common
             var lines = text.SplitToLines();
             var moved = new bool[lines.Count];
             var anyMoved = false;
+
+            // A single or unbalanced italic pair is left to the repairs further down
+            var beginTagCount = Utilities.CountTagInText(text, "<i>");
+            var hasMoreItalics = beginTagCount > 1 && beginTagCount == Utilities.CountTagInText(text, "</i>");
+
             for (var i = 0; i < lines.Count; i++)
             {
                 foreach (var italicDash in new[] { "<i>-</i>", "<i>- </i>" })
@@ -886,7 +891,7 @@ namespace Nikse.SubtitleEdit.Core.Common
                     }
 
                     var rest = lines[i].Substring(italicDash.Length).TrimStart();
-                    if (rest.Length > 0 && !char.IsDigit(rest[0])) // keep a minus sign together with its number
+                    if (rest.Length > 0 && rest[0] != '-' && !char.IsDigit(rest[0])) // keep "--" and a minus sign with its number
                     {
                         lines[i] = "- " + rest;
                         moved[i] = true;
@@ -898,7 +903,7 @@ namespace Nikse.SubtitleEdit.Core.Common
 
                 // <i>- Text</i> -> - <i>Text</i>, for italics closing on the same line
                 var line = lines[i];
-                if (!moved[i] && line.StartsWith("<i>-", StringComparison.Ordinal) && line.Contains("</i>"))
+                if (hasMoreItalics && !moved[i] && line.StartsWith("<i>-", StringComparison.Ordinal) && line.Contains("</i>"))
                 {
                     var rest = line.Substring(4).TrimStart();
                     if (rest.Length > 0 && rest[0] != '-' && rest[0] != '<' && !char.IsDigit(rest[0]))

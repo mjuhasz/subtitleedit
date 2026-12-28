@@ -546,12 +546,9 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
         private static string FixDash(Subtitle subtitle, int i, string text, string dash)
         {
             // A double dash at the start of a line marks an interrupted sentence, not a dialog
-            foreach (var line in HtmlUtil.RemoveHtmlTags(text, true).SplitToLines())
+            if (DialogSplitMerge.HasLineStartingWithDoubleDash(text))
             {
-                if (line.TrimStart().StartsWith(dash + dash, StringComparison.Ordinal))
-                {
-                    return text;
-                }
+                return text;
             }
 
             var prev = subtitle.GetParagraphOrDefault(i - 1);
@@ -594,14 +591,15 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
                             text = text.Remove(idx, 1).TrimStart();
                             idx = text.IndexOf(dash, StringComparison.Ordinal);
                             st = new StrippableText(text);
-                            if (idx >= 0 && st.Pre.Length >= idx)
+                            // "- --text": only the first dash is a dialog dash
+                            if (idx >= 0 && st.Pre.Length >= idx && !DialogSplitMerge.HasLineStartingWithDoubleDash(text))
                             {
                                 text = text.Remove(idx, 1).TrimStart();
                                 st = new StrippableText(text);
                             }
 
                             idx = text.IndexOf(dash, StringComparison.Ordinal);
-                            if (idx >= 0 && st.Pre.Length >= idx)
+                            if (idx >= 0 && st.Pre.Length >= idx && !DialogSplitMerge.HasLineStartingWithDoubleDash(text))
                             {
                                 text = text.Remove(idx, 1).TrimStart();
                             }

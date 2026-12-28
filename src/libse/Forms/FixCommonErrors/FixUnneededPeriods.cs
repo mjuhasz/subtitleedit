@@ -107,10 +107,32 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
                 var ellipsis = match.Groups[1].Value;
                 var before = match.Index > 0 ? input[match.Index - 1] : '\n';
                 var end = match.Index + match.Length;
-                var isBetweenWords = (char.IsLetterOrDigit(before) || before == ',' || before == '"') &&
-                                     end < input.Length && char.IsLetterOrDigit(input[end]);
+                var isBetweenWords = (char.IsLetterOrDigit(before) || ",\"'?!)]".IndexOf(before) >= 0) &&
+                                     StartsWord(input, end);
                 return isBetweenWords ? ellipsis + " " : ellipsis;
             });
+        }
+
+        private static bool StartsWord(string input, int index)
+        {
+            // skip opening tags, quotes, brackets and inverted punctuation
+            while (index < input.Length)
+            {
+                if (input[index] == '<' && index + 1 < input.Length && input[index + 1] != '/' && input.IndexOf('>', index) > 0)
+                {
+                    index = input.IndexOf('>', index) + 1;
+                }
+                else if ("\"'([¿¡".IndexOf(input[index]) >= 0)
+                {
+                    index++;
+                }
+                else
+                {
+                    return char.IsLetterOrDigit(input[index]);
+                }
+            }
+
+            return false;
         }
 
         public static string RemoveDotAfterPunctuation(string input)

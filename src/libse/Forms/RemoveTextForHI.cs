@@ -1391,6 +1391,12 @@ namespace Nikse.SubtitleEdit.Core.Forms
             var whiteSpaceOnlyChange = IsWhiteSpaceOnlyChange(originalAfterU2010Replace, text);
             if (input != text && !whiteSpaceOnlyChange)
             {
+                // removing a cue between two dialog dashes must not leave a "--" behind
+                if (!DialogSplitMerge.HasLineStartingWithDoubleDash(input))
+                {
+                    text = JoinedDialogDashes.Replace(text, "$1-");
+                }
+
                 // insert space after "-" when touching italic tag
                 text = text.Replace(Environment.NewLine + "-<i>", Environment.NewLine + "- <i>");
                 if (text.Length > 2 && text[0] == '-' && text[1] != ' ' && text[1] != '-')
@@ -1484,6 +1490,8 @@ namespace Nikse.SubtitleEdit.Core.Forms
         /// replace those leading dashes with "- ". The dash used and whether it was followed
         /// by a space are returned so <see cref="RestoreLeadingDialogDashes"/> can undo it.
         /// </summary>
+        private static readonly System.Text.RegularExpressions.Regex JoinedDialogDashes = new System.Text.RegularExpressions.Regex(@"^((?:\{[^}\r\n]*\}|<[^>\r\n]*>)*)-(?: ?-)+", System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.Compiled);
+
         public static string ReplaceLeadingDialogDashes(string text, out char dash, out bool spaceAfter)
         {
             dash = '\0';
