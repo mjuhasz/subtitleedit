@@ -545,6 +545,15 @@ namespace Nikse.SubtitleEdit.Core.Forms.FixCommonErrors
 
         private static string FixDash(Subtitle subtitle, int i, string text, string dash)
         {
+            // A double dash at the start of a line marks an interrupted sentence, not a dialog
+            foreach (var line in HtmlUtil.RemoveHtmlTags(text, true).SplitToLines())
+            {
+                if (line.TrimStart().StartsWith(dash + dash, StringComparison.Ordinal))
+                {
+                    return text;
+                }
+            }
+
             var prev = subtitle.GetParagraphOrDefault(i - 1);
             // RemoveHtmlTags strips SSA tags too, so it is not free - run it once per call
             // instead of twice (this is asked for every paragraph by the dash rules).
