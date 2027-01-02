@@ -114,4 +114,23 @@ public class BeautifyTimeCodesReasonTests
                 vm.DetectStartReason(original, beautified, null, null));
         });
     }
+
+    /// <summary>A time moved 5 ms onto its frame is a frame snap, also when that frame is near a green zone edge.</summary>
+    [Theory]
+    [InlineData(10)]
+    [InlineData(12)]
+    [InlineData(14)]
+    public void SubFrameMoveNearGreenZoneEdge_IsReportedAsSnappedToFrame(int framesBeforeShotChange)
+    {
+        WithNetflixProfile(vm =>
+        {
+            var frame = 33732 - framesBeforeShotChange;
+            var original = Line(1, Frame(frame) + 5, Frame(frame + 200));
+            var beautified = Line(1, Frame(frame), Frame(frame + 200));
+
+            Assert.Equal(
+                Se.Language.Tools.BeautifyTimeCodes.SnappedToFrame,
+                vm.DetectStartReason(original, beautified, null, null));
+        }, new List<double> { Frame(33732) / 1000.0 });
+    }
 }

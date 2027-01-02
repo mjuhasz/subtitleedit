@@ -372,7 +372,7 @@ public partial class BeautifyTimeCodesViewModel : ObservableObject, IDisposable
             return null;
         }
 
-        var snap = DetectShotChangeSnap(beautified.StartTime, isOutCue: false);
+        var snap = DetectShotChangeSnap(original.StartTime, beautified.StartTime, isOutCue: false);
         if (snap != null)
         {
             return snap;
@@ -397,7 +397,7 @@ public partial class BeautifyTimeCodesViewModel : ObservableObject, IDisposable
             return null;
         }
 
-        var snap = DetectShotChangeSnap(beautified.EndTime, isOutCue: true);
+        var snap = DetectShotChangeSnap(original.EndTime, beautified.EndTime, isOutCue: true);
         if (snap != null)
         {
             return snap;
@@ -437,7 +437,7 @@ public partial class BeautifyTimeCodesViewModel : ObservableObject, IDisposable
         SubtitleFormat.MillisecondsToFrames(right.StartTime.TotalMilliseconds - _timelineOffsetMs, _frameRate) -
         SubtitleFormat.MillisecondsToFrames(left.EndTime.TotalMilliseconds - _timelineOffsetMs, _frameRate);
 
-    private string? DetectShotChangeSnap(TimeSpan beautifiedT, bool isOutCue)
+    private string? DetectShotChangeSnap(TimeSpan originalT, TimeSpan beautifiedT, bool isOutCue)
     {
         if (_shotChanges.Count == 0 || _frameRate <= 0)
         {
@@ -452,6 +452,12 @@ public partial class BeautifyTimeCodesViewModel : ObservableObject, IDisposable
             {
                 return Se.Language.Tools.BeautifyTimeCodes.SnappedToShotChange;
             }
+        }
+
+        // A time that only moved onto its own frame is not a zone snap, however close to a zone edge it is.
+        if (DetectFrameSnap(originalT, beautifiedT) != null)
+        {
+            return null;
         }
 
         // The beautifier also puts a cue on the edge of a shot change's green zone (e.g. 12 frames before it);
