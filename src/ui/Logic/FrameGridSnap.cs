@@ -17,6 +17,14 @@ internal static class FrameGridSnap
 {
     private const double OnFrameToleranceMs = 0.5;
 
+    /// <summary>
+    /// Length of one frame in seconds on the exact grid, for turning a frame number or a frame step
+    /// into a video position. "1 / 23.976" runs 1 ms late per 1000 s, which past about 80 minutes
+    /// is more than mpv's 5 ms seek tolerance, so a seek to a frame showed the one after it.
+    /// </summary>
+    public static double FrameDurationSeconds(double frameRate) =>
+        1.0 / SubtitleFormat.GetTimeCodeFrameRate(frameRate);
+
     public static bool IsOnFrame(double milliseconds, double frameRate, double offsetMs = 0)
     {
         var offset = NormalizeOffset(offsetMs);

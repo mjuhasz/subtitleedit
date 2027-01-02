@@ -1320,8 +1320,9 @@ public partial class AudioVisualizer : Control
             if (stepMs <= 0 && fps >= 1)
             {
                 // Frame step: quantize to the frame grid and move whole frames.
-                var currentFrame = Math.Round(CurrentVideoPositionSeconds * fps);
-                newVideoPosition = (currentFrame + notches) / fps;
+                var frameDur = FrameGridSnap.FrameDurationSeconds(fps);
+                var currentFrame = Math.Round(CurrentVideoPositionSeconds / frameDur);
+                newVideoPosition = (currentFrame + notches) * frameDur;
             }
             else
             {
@@ -2551,7 +2552,7 @@ public partial class AudioVisualizer : Control
             return false;
         }
 
-        frameDur = 1.0 / fps;
+        frameDur = FrameGridSnap.FrameDurationSeconds(fps);
         return true;
     }
 
@@ -3358,7 +3359,7 @@ public partial class AudioVisualizer : Control
         }
         else if (Se.Settings.General.UseFrameMode && Se.Settings.General.CurrentFrameRate >= 1)
         {
-            var fps = Se.Settings.General.CurrentFrameRate;
+            var fps = 1.0 / FrameGridSnap.FrameDurationSeconds(Se.Settings.General.CurrentFrameRate);
             var pixelsPerFrame = renderCtx.SampleRate * renderCtx.ZoomFactor / fps;
             if (pixelsPerFrame <= 0)
             {

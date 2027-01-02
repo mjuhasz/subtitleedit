@@ -23,7 +23,7 @@ namespace UITests.Features.Main;
 /// </summary>
 public class PlayheadFrameStepTests : IDisposable
 {
-    private const double FrameSeconds = 1.0 / 23.976;
+    private const double FrameSeconds = 1001.0 / 24000; // the exact 23.976 frame
 
     // Tests that drive commands through GetVideoPlayerControl() must not leave their test-built
     // VideoPlayerControl assigned to the view model: an unparented control left reachable on the

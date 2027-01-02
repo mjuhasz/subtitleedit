@@ -287,7 +287,7 @@ public partial class ShotChangesViewModel : ObservableObject, IClosingCleanup
                 {
                     if (TimeCodeFrames)
                     {
-                        FfmpegLines.Add(new TimeItem(Math.Round(d / _frameRate, 3, MidpointRounding.AwayFromZero), FfmpegLines.Count));
+                        FfmpegLines.Add(new TimeItem(Math.Round(d * FrameGridSnap.FrameDurationSeconds(_frameRate), 3, MidpointRounding.AwayFromZero), FfmpegLines.Count));
                     }
                     else if (TimeCodeSeconds)
                     {

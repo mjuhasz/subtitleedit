@@ -84,4 +84,13 @@ public class FrameGridSnapTests
         Assert.False(FrameGridSnap.IsOnFrame(3577365, Ntsc24, 42));
         Assert.Equal((10020d, 10060d), FrameGridSnap.SnapCue(10021, 10029, 25, 20));
     }
+
+    [Theory]
+    [InlineData(23.976, 1001.0 / 24000)]
+    [InlineData(29.97, 1001.0 / 30000)]
+    [InlineData(25, 1.0 / 25)]
+    public void FrameDurationSeconds_IsExact(double frameRate, double expected)
+    {
+        Assert.Equal(expected, FrameGridSnap.FrameDurationSeconds(frameRate), 12);
+    }
 }

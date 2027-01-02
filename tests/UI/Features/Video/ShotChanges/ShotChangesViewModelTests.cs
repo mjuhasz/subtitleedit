@@ -3,6 +3,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Nikse.SubtitleEdit.Core.Common;
 using Nikse.SubtitleEdit.Features.Video.ShotChanges;
+using Nikse.SubtitleEdit.Logic.Config;
 using System.Diagnostics;
 
 namespace UITests.Features.Video.ShotChanges;
@@ -129,5 +130,30 @@ public class ShotChangesViewModelTests : IDisposable
         vm.OkCommand.Execute(null);
 
         Assert.Equal(new[] { 1.5, 12.48 }, vm.FfmpegLines.Select(p => p.Seconds));
+    }
+
+    // 124020 / 23.976 is 5172.673, 6 ms after the frame (5172.6675): past mpv's seek tolerance.
+    [AvaloniaFact]
+    public void FrameNumbersAreImportedOnTheExactFrameGrid()
+    {
+        var previousFormat = Se.Settings.Waveform.ShotChangesImportTimeCodeFormat;
+        try
+        {
+            var vm = ShowWindow();
+            vm.TimeCodeFrames = true;
+            vm.TimeCodeSeconds = false;
+            vm.TimeCodeMilliseconds = false;
+            vm.TimeCodeHhMmSsMs = false;
+            vm.ImportText = "124020";
+
+            vm.OkCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(5172.667, Assert.Single(vm.FfmpegLines).Seconds, 6);
+        }
+        finally
+        {
+            Se.Settings.Waveform.ShotChangesImportTimeCodeFormat = previousFormat;
+        }
     }
 }

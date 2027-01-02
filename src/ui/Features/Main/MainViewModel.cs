@@ -12231,7 +12231,7 @@ public partial class MainViewModel :
 
         // Park on the line's last visible frame. mpv hides the line at its end time (#13429).
         var fps = Se.Settings.General.CurrentFrameRate;
-        var frameSeconds = fps >= 10 ? 1.0 / fps : 0.04;
+        var frameSeconds = fps >= 10 ? FrameGridSnap.FrameDurationSeconds(fps) : 0.04;
         var stopSeconds = Math.Max(startSeconds, endSeconds - frameSeconds);
         SeekVideoPlayer(vp, stopSeconds);
         PinPlayheadTo(stopSeconds);
@@ -18832,7 +18832,7 @@ public partial class MainViewModel :
             return seconds;
         }
 
-        return FrameGrid.Snap(seconds, 1.0 / frameRate, FrameGridOffsetSeconds);
+        return FrameGrid.Snap(seconds, FrameGridSnap.FrameDurationSeconds(frameRate), FrameGridOffsetSeconds);
     }
 
     [RelayCommand]
@@ -24801,7 +24801,7 @@ public partial class MainViewModel :
         }
 
         var fps = Se.Settings.General.CurrentFrameRate;
-        var frameSeconds = fps >= 10 ? 1.0 / fps : 0.04;
+        var frameSeconds = fps >= 10 ? FrameGridSnap.FrameDurationSeconds(fps) : 0.04;
 
         // Step from the frame the previous press stepped to, not from the player's reported
         // position: vp.Position is refreshed from mpv by a 50 ms timer and, right after a blip,
@@ -24976,11 +24976,15 @@ public partial class MainViewModel :
         }
 
         PauseBeforeFrameStep();
-        var frameDur = 1.0 / fps;
+        var frameDur = FrameGridSnap.FrameDurationSeconds(fps);
         var currentFrame = vp.Position / frameDur;
+
+        // Positions in whole milliseconds (shot changes, cue times, Matroska timestamps) can sit
+        // just under or over their frame's exact time; within half a millisecond is on that frame.
+        var tolerance = 0.0005 / frameDur;
         var targetFrame = forward
-            ? Math.Floor(currentFrame + 1e-6) + 1
-            : Math.Ceiling(currentFrame - 1e-6) - 1;
+            ? Math.Floor(currentFrame + tolerance) + 1
+            : Math.Ceiling(currentFrame - tolerance) - 1;
         SetVideoPositionSeconds(targetFrame * frameDur);
         return true;
     }
