@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Media;
+using Nikse.SubtitleEdit.Core.SubtitleFormats;
 using Nikse.SubtitleEdit.Features.Main;
 using Nikse.SubtitleEdit.Logic;
 using Nikse.SubtitleEdit.Logic.Config;
@@ -161,7 +162,7 @@ public class SkiaAudioVisualizer : AudioVisualizer
 
         f.DrawGridLines = DrawGridLines;
         f.FrameMode = settings.General.UseFrameMode;
-        f.FrameRate = settings.General.CurrentFrameRate;
+        f.FrameRate = SubtitleFormat.GetTimeCodeFrameRate(settings.General.CurrentFrameRate); // the exact grid snapping uses
 
         f.IsFocused = IsFocused;
         f.HintButtons.Clear();

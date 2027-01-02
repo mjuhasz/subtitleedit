@@ -5,6 +5,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Nikse.SubtitleEdit.Controls.AudioVisualizerControl;
 using Nikse.SubtitleEdit.Features.Main;
+using Nikse.SubtitleEdit.Logic.Config;
 using Nikse.SubtitleEdit.Logic.Media;
 
 namespace UITests.Controls;
@@ -92,6 +93,47 @@ public class SkiaAudioVisualizerRenderTests
         finally
         {
             window.Close();
+        }
+    }
+
+    /// <summary>
+    /// "23.976" means 24000/1001. Drawn at the nominal rate, the frame mode grid is 6 ms (7 px here)
+    /// off the frames that snapping uses at 1:40:00.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FrameModeGridIsDrawnOnTheExactFrameGrid(bool skia)
+    {
+        var general = Se.Settings.General;
+        var (savedFrameMode, savedFrameRate) = (general.UseFrameMode, general.CurrentFrameRate);
+        AudioVisualizer av = skia ? new SkiaAudioVisualizer() : new AudioVisualizer();
+        av.WavePeaks = MakePeaks(6100);
+        av.DrawGridLines = true;
+        av.WaveformGridColor = Avalonia.Media.Colors.White;
+        av.ZoomFactor = 10;
+        var window = new Window { Width = WidthPx, Height = HeightPx, Content = av };
+        try
+        {
+            general.UseFrameMode = true;
+            general.CurrentFrameRate = 24000.0 / 1001.0;
+            window.Show();
+            window.UpdateLayout();
+            av.SetPosition(6000, new List<SubtitleLineViewModel>(), 6000, -1, new List<SubtitleLineViewModel>());
+            var exact = Capture(window);
+
+            general.CurrentFrameRate = 23.976;
+            av.InvalidateVisual();
+            Assert.Equal(exact, Capture(window));
+
+            general.CurrentFrameRate = 25; // the grid is really in the picture
+            av.InvalidateVisual();
+            Assert.NotEqual(exact, Capture(window));
+        }
+        finally
+        {
+            window.Close();
+            (general.UseFrameMode, general.CurrentFrameRate) = (savedFrameMode, savedFrameRate);
         }
     }
 
