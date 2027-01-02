@@ -1,4 +1,3 @@
-using Nikse.SubtitleEdit.Core.Common;
 using Nikse.SubtitleEdit.Core.SubtitleFormats;
 using System;
 
@@ -15,9 +14,6 @@ namespace Nikse.SubtitleEdit.Logic;
 /// </summary>
 internal static class FrameGridSnap
 {
-    // A hair over half a millisecond: a frame on a half ms computes as e.g. 500.49999999999994.
-    private const double OnFrameToleranceMs = 0.5 + 1e-6;
-
     /// <summary>
     /// Length of one frame in seconds on the exact grid, for turning a frame number or a frame step
     /// into a video position. "1 / 23.976" runs 1 ms late per 1000 s, which past about 80 minutes
@@ -26,12 +22,8 @@ internal static class FrameGridSnap
     public static double FrameDurationSeconds(double frameRate) =>
         1.0 / SubtitleFormat.GetTimeCodeFrameRate(frameRate);
 
-    public static bool IsOnFrame(double milliseconds, double frameRate, double offsetMs = 0)
-    {
-        var offset = NormalizeOffset(offsetMs);
-        var frames = FrameOf(milliseconds, frameRate, offset);
-        return Math.Abs(milliseconds - (ExactFrameMilliseconds(frames, frameRate) + offset)) <= OnFrameToleranceMs;
-    }
+    public static bool IsOnFrame(double milliseconds, double frameRate, double offsetMs = 0) =>
+        Snap(milliseconds, frameRate, offsetMs) == milliseconds;
 
     /// <summary>
     /// <paramref name="milliseconds"/> unchanged when it is already on a frame, otherwise the
@@ -39,13 +31,8 @@ internal static class FrameGridSnap
     /// </summary>
     public static double Snap(double milliseconds, double frameRate, double offsetMs = 0)
     {
-        if (IsOnFrame(milliseconds, frameRate, offsetMs))
-        {
-            return milliseconds;
-        }
-
         var offset = NormalizeOffset(offsetMs);
-        return SubtitleFormat.FramesToMilliseconds(FrameOf(milliseconds, frameRate, offset), frameRate) + offset;
+        return SubtitleFormat.SnapToFrame(FrameOf(milliseconds, frameRate, offset), frameRate, milliseconds, offset);
     }
 
     /// <summary>
@@ -54,16 +41,11 @@ internal static class FrameGridSnap
     /// </summary>
     public static (double StartMs, double EndMs) SnapCue(double startMs, double endMs, double frameRate, double offsetMs = 0)
     {
-        var newStartMs = Snap(startMs, frameRate, offsetMs);
-        var newEndMs = Snap(endMs, frameRate, offsetMs);
-        if (newEndMs <= newStartMs)
-        {
-            var offset = NormalizeOffset(offsetMs);
-            var startFrame = FrameOf(newStartMs, frameRate, offset);
-            newEndMs = SubtitleFormat.FramesToMilliseconds(startFrame + 1, frameRate) + offset;
-        }
-
-        return (newStartMs, newEndMs);
+        var offset = NormalizeOffset(offsetMs);
+        var startFrame = FrameOf(startMs, frameRate, offset);
+        var endFrame = Math.Max(startFrame + 1, FrameOf(endMs, frameRate, offset));
+        return (SubtitleFormat.SnapToFrame(startFrame, frameRate, startMs, offset),
+                SubtitleFormat.SnapToFrame(endFrame, frameRate, endMs, offset));
     }
 
     private static int FrameOf(double milliseconds, double frameRate, double offset) =>
@@ -71,7 +53,4 @@ internal static class FrameGridSnap
 
     private static double NormalizeOffset(double offsetMs) =>
         offsetMs > 0 && double.IsFinite(offsetMs) ? offsetMs : 0;
-
-    private static double ExactFrameMilliseconds(int frames, double frameRate) =>
-        frames * TimeCode.BaseUnit / SubtitleFormat.GetTimeCodeFrameRate(frameRate);
 }
