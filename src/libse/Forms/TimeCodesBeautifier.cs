@@ -1118,7 +1118,7 @@ namespace Nikse.SubtitleEdit.Core.Forms
             {
                 var exactMs = newFrame * TimeCode.BaseUnit / SubtitleFormat.GetTimeCodeFrameRate(_frameRate) + _timelineOffsetMs;
                 var current = isInCue ? paragraph.StartTime.TotalMilliseconds : paragraph.EndTime.TotalMilliseconds;
-                if (Math.Abs(current - exactMs) <= 0.5)
+                if (Math.Abs(current - exactMs) <= 0.5 + 1e-6) // 500.5 computes as 500.49999999999994
                 {
                     newTime = current;
                 }

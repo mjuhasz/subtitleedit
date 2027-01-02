@@ -8,6 +8,8 @@ public class TimeCodesBeautifierTest
     [Theory]
     [InlineData(71571)]
     [InlineData(71572)] // frame 1716 at 23.976 is exactly 71571.5 ms: either whole ms is on the frame
+    [InlineData(500)] // frame 12 is 500.5 ms, but computes as 500.49999999999994
+    [InlineData(501)]
     public void Beautify_TimeWithinHalfMsOfFrame_IsNotMoved(double startMs)
     {
         var subtitle = new Subtitle();

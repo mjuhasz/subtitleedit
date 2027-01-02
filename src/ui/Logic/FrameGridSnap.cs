@@ -15,7 +15,8 @@ namespace Nikse.SubtitleEdit.Logic;
 /// </summary>
 internal static class FrameGridSnap
 {
-    private const double OnFrameToleranceMs = 0.5;
+    // A hair over half a millisecond: a frame on a half ms computes as e.g. 500.49999999999994.
+    private const double OnFrameToleranceMs = 0.5 + 1e-6;
 
     /// <summary>
     /// Length of one frame in seconds on the exact grid, for turning a frame number or a frame step

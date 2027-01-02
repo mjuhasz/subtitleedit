@@ -28,6 +28,8 @@ public class FrameGridSnapTests
     [InlineData(3581161)]
     [InlineData(66566)] // frame 1596 is exactly 66566.5 ms - either whole ms is on the frame
     [InlineData(66567)]
+    [InlineData(500)] // frame 12 is 500.5 ms, but computes as 500.49999999999994
+    [InlineData(501)]
     [InlineData(0)]
     public void Snap_TimeAlreadyOnFrame_IsLeftAlone(double input)
     {
