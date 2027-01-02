@@ -22754,6 +22754,7 @@ public partial class MainViewModel :
         RunWithoutChangeDetection(() =>
         {
             _splitManager.Split(Subtitles, s, -1, vm.SelectedCandidate.TextIndex, language, GetOriginalSplit(s, language, -1));
+            SnapSplitToFrames(s, countBefore, -1);
             Renumber();
         });
 
@@ -26150,6 +26151,7 @@ public partial class MainViewModel :
         RunWithoutChangeDetection(() =>
         {
             _splitManager.Split(Subtitles, s, videoPositionSeconds, textIndex, language, originalSplit, allowEmptySecond);
+            SnapSplitToFrames(s, countBefore, videoPositionSeconds);
             Renumber();
         });
 
@@ -26167,6 +26169,38 @@ public partial class MainViewModel :
         }
 
         _updateAudioVisualizer = true;
+    }
+
+    /// <summary>
+    /// With "Snap to frames" on, moves the boundaries a split has just created onto the frame grid.
+    /// </summary>
+    private void SnapSplitToFrames(SubtitleLineViewModel first, int countBefore, double videoPositionSeconds)
+    {
+        var frameRate = Se.Settings.General.CurrentFrameRate;
+        if (!Se.Settings.Waveform.SnapToFrames || frameRate < 1 || Subtitles.Count <= countBefore)
+        {
+            return;
+        }
+
+        var second = Subtitles.GetOrNull(Subtitles.IndexOf(first) + 1);
+        if (second == null)
+        {
+            return;
+        }
+
+        var anchorOnEnd = videoPositionSeconds > 0 && SplitManager.GetSplitBehavior() == SplitBehaviorType.GapRight;
+        var (endMs, startMs) = FrameGridSnap.SnapSplit(
+            first.EndTime.TotalMilliseconds, second.StartTime.TotalMilliseconds, anchorOnEnd,
+            frameRate, Math.Round(FrameGridOffsetSeconds * TimeCode.BaseUnit));
+
+        // A very short line has no room to move: keep what the split made.
+        if (endMs <= first.StartTime.TotalMilliseconds || startMs >= second.EndTime.TotalMilliseconds)
+        {
+            return;
+        }
+
+        first.EndTime = TimeSpanExtensions.FromMillisecondsWholeMilliseconds(endMs);
+        second.SetStartTimeOnly(TimeSpanExtensions.FromMillisecondsWholeMilliseconds(startMs));
     }
 
     /// <summary>

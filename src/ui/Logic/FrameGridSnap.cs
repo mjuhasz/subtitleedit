@@ -48,6 +48,29 @@ internal static class FrameGridSnap
                 SubtitleFormat.SnapToFrame(endFrame, frameRate, endMs, offset));
     }
 
+    /// <summary>
+    /// Puts the inner cue boundaries of a split on the frame grid, in whole milliseconds. A split
+    /// leaves fractions (video position 1540580.708) and millisecond gaps (start - 83), which are
+    /// truncated when saved and then "snapped" by 1 ms by Beautify time codes. The anchor is the
+    /// boundary the user placed - the first half's end for <paramref name="anchorOnEnd"/>, else the
+    /// second half's start - and the other one keeps the split's gap from it.
+    /// </summary>
+    public static (double FirstEndMs, double SecondStartMs) SnapSplit(
+        double firstEndMs, double secondStartMs, bool anchorOnEnd, double frameRate, double offsetMs = 0)
+    {
+        double ToGrid(double ms) => Snap(Math.Round(ms, MidpointRounding.AwayFromZero), frameRate, offsetMs);
+
+        var gapMs = secondStartMs - firstEndMs;
+        if (anchorOnEnd)
+        {
+            var end = ToGrid(firstEndMs);
+            return (end, ToGrid(end + gapMs));
+        }
+
+        var start = ToGrid(secondStartMs);
+        return (ToGrid(start - gapMs), start);
+    }
+
     private static int FrameOf(double milliseconds, double frameRate, double offset) =>
         Math.Max(0, SubtitleFormat.MillisecondsToFrames(milliseconds - offset, frameRate));
 

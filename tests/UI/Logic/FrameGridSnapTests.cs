@@ -122,4 +122,15 @@ public class FrameGridSnapTests
     {
         Assert.Equal(expected, FrameGridSnap.FrameDurationSeconds(frameRate), 12);
     }
+
+    [Theory]
+    [InlineData(1540497.7083333333, 1540580.7083333333, false, 1540497, 1540581)] // split at a snapped video position
+    [InlineData(1540497, 1540580, false, 1540497, 1540581)] // 83 ms is shorter than two frames
+    [InlineData(1540497, 1540580, true, 1540497, 1540581)]
+    public void SnapSplit_PutsBothBoundariesOnTheFrameGrid(double end, double start, bool anchorOnEnd, double expectedEnd, double expectedStart)
+    {
+        var result = FrameGridSnap.SnapSplit(end, start, anchorOnEnd, 23.976);
+
+        Assert.Equal((expectedEnd, expectedStart), result);
+    }
 }
