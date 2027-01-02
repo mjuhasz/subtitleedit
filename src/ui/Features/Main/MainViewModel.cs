@@ -18348,22 +18348,22 @@ public partial class MainViewModel :
 
     // #9367: the same moves by exactly one frame of the current frame rate.
     [RelayCommand]
-    private void MoveSelectedLinesOneFrameBack() => MoveLinesByMs(FramesToMilliseconds(-1), MoveLinesScope.Selected);
+    private void MoveSelectedLinesOneFrameBack() => MoveLinesByFrames(-1, MoveLinesScope.Selected);
 
     [RelayCommand]
-    private void MoveSelectedLinesOneFrameForward() => MoveLinesByMs(FramesToMilliseconds(1), MoveLinesScope.Selected);
+    private void MoveSelectedLinesOneFrameForward() => MoveLinesByFrames(1, MoveLinesScope.Selected);
 
     [RelayCommand]
-    private void MoveSelectedLinesAndForwardOneFrameBack() => MoveLinesByMs(FramesToMilliseconds(-1), MoveLinesScope.SelectedAndForward);
+    private void MoveSelectedLinesAndForwardOneFrameBack() => MoveLinesByFrames(-1, MoveLinesScope.SelectedAndForward);
 
     [RelayCommand]
-    private void MoveSelectedLinesAndForwardOneFrameForward() => MoveLinesByMs(FramesToMilliseconds(1), MoveLinesScope.SelectedAndForward);
+    private void MoveSelectedLinesAndForwardOneFrameForward() => MoveLinesByFrames(1, MoveLinesScope.SelectedAndForward);
 
     [RelayCommand]
-    private void MoveAllLinesOneFrameBack() => MoveLinesByMs(FramesToMilliseconds(-1), MoveLinesScope.All);
+    private void MoveAllLinesOneFrameBack() => MoveLinesByFrames(-1, MoveLinesScope.All);
 
     [RelayCommand]
-    private void MoveAllLinesOneFrameForward() => MoveLinesByMs(FramesToMilliseconds(1), MoveLinesScope.All);
+    private void MoveAllLinesOneFrameForward() => MoveLinesByFrames(1, MoveLinesScope.All);
 
     // Per-shortcut steps, configured with the gear button in Options > Shortcuts (like the custom
     // video seek amounts). A slot's value is shared by its back and forward commands.
@@ -18416,6 +18416,16 @@ public partial class MainViewModel :
     private void MoveLinesByCustomSlot(int direction, MoveLinesScope scope, int slotNumber)
     {
         MoveLinesByMs(direction * ShortcutsMain.GetMoveLinesCustomMs(scope, slotNumber), scope);
+    }
+
+    private void MoveLinesByFrames(int frames, MoveLinesScope scope)
+    {
+        // One step for all lines, from the first one, so they keep their distances.
+        var first = GetAffectedLines(scope).MinBy(p => p.StartTime);
+        if (first != null)
+        {
+            MoveLinesByMs(FrameStepMilliseconds(first.StartTime, frames), scope);
+        }
     }
 
     internal void MoveLinesByMs(int ms, MoveLinesScope scope)
@@ -18590,9 +18600,10 @@ public partial class MainViewModel :
         gapToNeighbourMs < minGapMs + FramesToMilliseconds(1) - 0.5;
 
     private void MoveStartByFrames(int frames, bool keepGapPrevIfClose) =>
-        MoveStartByMs(FramesToMilliseconds(frames), keepGapPrevIfClose);
+        MoveStartByMs(FrameStepMilliseconds(SelectedSubtitle?.StartTime ?? TimeSpan.Zero, frames), keepGapPrevIfClose, frames: frames);
 
-    private void MoveStartByMs(int deltaMs, bool keepGapPrevIfClose, bool pushPrevOnCollision = false)
+    /// <param name="frames">The number of frames when this is a frame step, so a neighbour that moves along steps on the frame grid too.</param>
+    private void MoveStartByMs(int deltaMs, bool keepGapPrevIfClose, bool pushPrevOnCollision = false, int frames = 0)
     {
         var s = SelectedSubtitle;
         if (s == null || AreTimeCodesLocked)
@@ -18699,7 +18710,11 @@ public partial class MainViewModel :
 
         if (prevIsClose && prev != null)
         {
-            prev.EndTime = TimeSpanExtensions.FromMillisecondsWholeMilliseconds(newStartMs - prevGapMs);
+            // Two frames are 83 or 84 ms at 23.976 fps: keeping the gap in ms would take the end off its frame.
+            var prevEndMs = frames != 0 && newStartMs > 0 && IsOnFrameGrid(prev.EndTime)
+                ? Math.Min(newStartMs, prev.EndTime.TotalMilliseconds + FrameStepMilliseconds(prev.EndTime, frames))
+                : newStartMs - prevGapMs;
+            prev.EndTime = TimeSpanExtensions.FromMillisecondsWholeMilliseconds(prevEndMs);
         }
         else if (pushPrev && prev != null)
         {
@@ -18710,9 +18725,10 @@ public partial class MainViewModel :
     }
 
     private void MoveEndByFrames(int frames, bool keepGapNextIfClose) =>
-        MoveEndByMs(FramesToMilliseconds(frames), keepGapNextIfClose);
+        MoveEndByMs(FrameStepMilliseconds(SelectedSubtitle?.EndTime ?? TimeSpan.Zero, frames), keepGapNextIfClose, frames: frames);
 
-    private void MoveEndByMs(int deltaMs, bool keepGapNextIfClose, bool pushNextOnCollision = false)
+    /// <param name="frames">See <see cref="MoveStartByMs"/>.</param>
+    private void MoveEndByMs(int deltaMs, bool keepGapNextIfClose, bool pushNextOnCollision = false, int frames = 0)
     {
         var s = SelectedSubtitle;
         if (s == null || AreTimeCodesLocked)
@@ -18793,7 +18809,10 @@ public partial class MainViewModel :
 
         if (nextIsClose && next != null)
         {
-            next.SetStartTimeOnly(TimeSpanExtensions.FromMillisecondsWholeMilliseconds(newEndMs + nextGapMs));
+            var nextStartMs = frames != 0 && IsOnFrameGrid(next.StartTime)
+                ? Math.Max(newEndMs, next.StartTime.TotalMilliseconds + FrameStepMilliseconds(next.StartTime, frames))
+                : newEndMs + nextGapMs;
+            next.SetStartTimeOnly(TimeSpanExtensions.FromMillisecondsWholeMilliseconds(nextStartMs));
         }
         else if (pushNext && next != null)
         {
@@ -18802,6 +18821,21 @@ public partial class MainViewModel :
 
         _updateAudioVisualizer = true;
     }
+
+    /// <summary>
+    /// The whole-ms length of a step of <paramref name="frames"/> frames from <paramref name="time"/>.
+    /// A flat 42 ms at 23.976 fps is 0.3 ms too long, so repeated steps drifted off the frames.
+    /// </summary>
+    private int FrameStepMilliseconds(TimeSpan time, int frames) =>
+        FrameGridSnap.StepMilliseconds(time.TotalMilliseconds, frames, FrameStepFrameRate,
+            Math.Round(FrameGridOffsetSeconds * TimeCode.BaseUnit));
+
+    private bool IsOnFrameGrid(TimeSpan time) =>
+        FrameGridSnap.IsOnFrame(time.TotalMilliseconds, FrameStepFrameRate, Math.Round(FrameGridOffsetSeconds * TimeCode.BaseUnit));
+
+    // Falls back to 25 if the frame rate hasn't been set.
+    private static double FrameStepFrameRate =>
+        Se.Settings.General.CurrentFrameRate < 10 ? 25 : Se.Settings.General.CurrentFrameRate;
 
     private static int FramesToMilliseconds(int frames)
     {
@@ -18833,6 +18867,22 @@ public partial class MainViewModel :
         }
 
         return FrameGrid.Snap(seconds, FrameGridSnap.FrameDurationSeconds(frameRate), FrameGridOffsetSeconds);
+    }
+
+    /// <summary>
+    /// A video position (in seconds) as a cue time: on the nearest frame when "Snap to frames" is
+    /// enabled, and always in whole milliseconds - saving cuts off the rest, so a frame at
+    /// 41.708 ms became 41 and "Beautify time codes" moved it by 1 ms.
+    /// </summary>
+    private double SnapCueSeconds(double seconds) => SnapCueMilliseconds(seconds * TimeCode.BaseUnit) / TimeCode.BaseUnit;
+
+    private double SnapCueMilliseconds(double milliseconds)
+    {
+        var wholeMs = Math.Round(milliseconds, MidpointRounding.AwayFromZero);
+        var frameRate = Se.Settings.General.CurrentFrameRate;
+        return Se.Settings.Waveform.SnapToFrames && frameRate >= 1
+            ? Math.Round(FrameGridSnap.Snap(wholeMs, frameRate, Math.Round(FrameGridOffsetSeconds * TimeCode.BaseUnit)), MidpointRounding.AwayFromZero)
+            : wholeMs;
     }
 
     [RelayCommand]
@@ -23478,14 +23528,14 @@ public partial class MainViewModel :
             return;
         }
 
-        var videoPositionSeconds = vp.Position;
+        var videoPositionSeconds = SnapCueSeconds(vp.Position);
         var index = Subtitles.IndexOf(s);
         if (index < 0 || index >= Subtitles.Count)
         {
             return;
         }
 
-        var videoStartTime = TimeSpan.FromSeconds(videoPositionSeconds);
+        var videoStartTime = TimeSpanExtensions.FromSecondsWholeMilliseconds(videoPositionSeconds);
         var subtitleStartTime = s.StartTime;
         var difference = videoStartTime - subtitleStartTime;
 
@@ -23513,7 +23563,7 @@ public partial class MainViewModel :
             return;
         }
 
-        var difference = TimeSpan.FromSeconds(vp.Position) - s.StartTime;
+        var difference = TimeSpanExtensions.FromSecondsWholeMilliseconds(SnapCueSeconds(vp.Position)) - s.StartTime;
         if (Math.Abs(difference.TotalMilliseconds) < 0.01)
         {
             return;
@@ -23540,14 +23590,14 @@ public partial class MainViewModel :
             return;
         }
 
-        var videoPositionSeconds = vp.Position;
+        var videoPositionSeconds = SnapCueSeconds(vp.Position);
         var index = Subtitles.IndexOf(s);
         if (index < 0 || index >= Subtitles.Count)
         {
             return;
         }
 
-        var videoTime = TimeSpan.FromSeconds(videoPositionSeconds);
+        var videoTime = TimeSpanExtensions.FromSecondsWholeMilliseconds(videoPositionSeconds);
         var subtitleEndTime = s.EndTime;
         if (videoTime <= s.StartTime)
         {
@@ -23589,7 +23639,7 @@ public partial class MainViewModel :
         // #13066: always stamp the start time, even when the playhead is past the line's
         // current end (a fresh line sits right after the previous one, so that is the normal
         // case when spotting forward). SetCueTimeHelper drags the end along when needed.
-        var videoPositionSeconds = vp.Position;
+        var videoPositionSeconds = SnapCueSeconds(vp.Position);
         var minimumDurationMs = Se.Settings.General.SubtitleMinimumDisplayMilliseconds;
 
         var isAssa = SelectedSubtitleFormat is AdvancedSubStationAlpha;
@@ -23598,12 +23648,12 @@ public partial class MainViewModel :
             var selectedItems = SubtitleGridSelectedItems.Cast<SubtitleLineViewModel>().ToList();
             foreach (var item in selectedItems)
             {
-                SetCueTimeHelper.SetStart(item, TimeSpan.FromSeconds(videoPositionSeconds), minimumDurationMs);
+                SetCueTimeHelper.SetStart(item, TimeSpanExtensions.FromSecondsWholeMilliseconds(videoPositionSeconds), minimumDurationMs);
             }
         }
         else
         {
-            SetCueTimeHelper.SetStart(s, TimeSpan.FromSeconds(videoPositionSeconds), minimumDurationMs);
+            SetCueTimeHelper.SetStart(s, TimeSpanExtensions.FromSecondsWholeMilliseconds(videoPositionSeconds), minimumDurationMs);
         }
 
         _updateAudioVisualizer = true;
@@ -23630,7 +23680,7 @@ public partial class MainViewModel :
         }
 
         // #13066: the start time is always stamped - see WaveformSetStart.
-        var videoPositionSeconds = vp.Position;
+        var videoPositionSeconds = SnapCueSeconds(vp.Position);
         var minimumDurationMs = Se.Settings.General.SubtitleMinimumDisplayMilliseconds;
 
         var isAssa = SelectedSubtitleFormat is AdvancedSubStationAlpha;
@@ -23639,12 +23689,12 @@ public partial class MainViewModel :
             var selectedItems = SubtitleGridSelectedItems.Cast<SubtitleLineViewModel>().ToList();
             foreach (var item in selectedItems)
             {
-                SetCueTimeHelper.SetStart(item, TimeSpan.FromSeconds(videoPositionSeconds), minimumDurationMs);
+                SetCueTimeHelper.SetStart(item, TimeSpanExtensions.FromSecondsWholeMilliseconds(videoPositionSeconds), minimumDurationMs);
             }
         }
         else
         {
-            SetCueTimeHelper.SetStart(s, TimeSpan.FromSeconds(videoPositionSeconds), minimumDurationMs);
+            SetCueTimeHelper.SetStart(s, TimeSpanExtensions.FromSecondsWholeMilliseconds(videoPositionSeconds), minimumDurationMs);
         }
 
         SelectAndScrollToRow(idx + 1);
@@ -23664,7 +23714,7 @@ public partial class MainViewModel :
 
         // Unlike WaveformSetStart, the end moves with the start (duration is
         // preserved), so there is no start/end collision to guard against.
-        var videoPositionSeconds = vp.Position;
+        var videoPositionSeconds = SnapCueSeconds(vp.Position);
 
         var isAssa = SelectedSubtitleFormat is AdvancedSubStationAlpha;
         if (isAssa)
@@ -23672,12 +23722,12 @@ public partial class MainViewModel :
             var selectedItems = SubtitleGridSelectedItems.Cast<SubtitleLineViewModel>().ToList();
             foreach (var item in selectedItems)
             {
-                item.SetStartTimeKeepDuration(TimeSpan.FromSeconds(videoPositionSeconds));
+                item.SetStartTimeKeepDuration(TimeSpanExtensions.FromSecondsWholeMilliseconds(videoPositionSeconds));
             }
         }
         else
         {
-            s.SetStartTimeKeepDuration(TimeSpan.FromSeconds(videoPositionSeconds));
+            s.SetStartTimeKeepDuration(TimeSpanExtensions.FromSecondsWholeMilliseconds(videoPositionSeconds));
         }
 
         _updateAudioVisualizer = true;
@@ -23695,7 +23745,7 @@ public partial class MainViewModel :
 
         // #13066: always stamp the end time, even when the playhead is before the line's
         // current start - SetCueTimeHelper drags the start along when needed.
-        var videoPositionSeconds = vp.Position;
+        var videoPositionSeconds = SnapCueSeconds(vp.Position);
         var minimumDurationMs = Se.Settings.General.SubtitleMinimumDisplayMilliseconds;
 
         var isAssa = SelectedSubtitleFormat is AdvancedSubStationAlpha;
@@ -23704,12 +23754,12 @@ public partial class MainViewModel :
             var selectedItems = SubtitleGridSelectedItems.Cast<SubtitleLineViewModel>().ToList();
             foreach (var item in selectedItems)
             {
-                SetCueTimeHelper.SetEnd(item, TimeSpan.FromSeconds(videoPositionSeconds), minimumDurationMs);
+                SetCueTimeHelper.SetEnd(item, TimeSpanExtensions.FromSecondsWholeMilliseconds(videoPositionSeconds), minimumDurationMs);
             }
         }
         else
         {
-            SetCueTimeHelper.SetEnd(s, TimeSpan.FromSeconds(videoPositionSeconds), minimumDurationMs);
+            SetCueTimeHelper.SetEnd(s, TimeSpanExtensions.FromSecondsWholeMilliseconds(videoPositionSeconds), minimumDurationMs);
         }
 
         _updateAudioVisualizer = true;
@@ -23732,8 +23782,8 @@ public partial class MainViewModel :
         }
 
         // #13066: the end time is always stamped - see WaveformSetEnd.
-        var videoPositionSeconds = vp.Position;
-        SetCueTimeHelper.SetEnd(s, TimeSpan.FromSeconds(videoPositionSeconds), Se.Settings.General.SubtitleMinimumDisplayMilliseconds);
+        var videoPositionSeconds = SnapCueSeconds(vp.Position);
+        SetCueTimeHelper.SetEnd(s, TimeSpanExtensions.FromSecondsWholeMilliseconds(videoPositionSeconds), Se.Settings.General.SubtitleMinimumDisplayMilliseconds);
 
         SelectAndScrollToRow(idx + 1);
 
@@ -23764,17 +23814,17 @@ public partial class MainViewModel :
             return;
         }
 
-        var videoPositionSeconds = vp.Position;
+        var videoPositionSeconds = SnapCueSeconds(vp.Position);
         var gapMs = Se.Settings.General.MinimumBetweenLines.GetMilliseconds();
         if (videoPositionSeconds < s.StartTime.TotalSeconds + gapMs / 1000.0)
         {
             return;
         }
 
-        s.EndTime = TimeSpan.FromSeconds(videoPositionSeconds);
+        s.EndTime = TimeSpanExtensions.FromSecondsWholeMilliseconds(videoPositionSeconds);
 
-        var startMs = videoPositionSeconds * 1000.0 + gapMs;
-        var endMs = startMs + Se.Settings.General.NewEmptyDefaultMs;
+        var startMs = SnapCueMilliseconds(videoPositionSeconds * 1000.0 + gapMs);
+        var endMs = SnapCueMilliseconds(startMs + Se.Settings.General.NewEmptyDefaultMs);
         var newParagraph = new SubtitleLineViewModel(new Paragraph(string.Empty, startMs, endMs), SelectedSubtitleFormat);
 
         RunWithoutChangeDetection(() =>
@@ -23786,7 +23836,7 @@ public partial class MainViewModel :
                 next.StartTime.TotalMilliseconds < endMs &&
                 next.StartTime.TotalMilliseconds > newParagraph.StartTime.TotalMilliseconds + 200)
             {
-                newParagraph.EndTime = TimeSpan.FromMilliseconds(next.StartTime.TotalMilliseconds - gapMs);
+                newParagraph.EndTime = TimeSpanExtensions.FromMillisecondsWholeMilliseconds(SnapCueMilliseconds(next.StartTime.TotalMilliseconds - gapMs));
             }
         });
 
@@ -23819,16 +23869,16 @@ public partial class MainViewModel :
             return;
         }
 
-        var videoPositionSeconds = vp.Position;
+        var videoPositionSeconds = SnapCueSeconds(vp.Position);
         var gapMs = Se.Settings.General.MinimumBetweenLines.GetMilliseconds();
         if (videoPositionSeconds < s.StartTime.TotalSeconds + 0.001)
         {
             return;
         }
 
-        s.EndTime = TimeSpan.FromSeconds(videoPositionSeconds);
-        var nextStart = s.EndTime.TotalMilliseconds + gapMs;
-        next.SetStartTimeOnly(TimeSpan.FromMilliseconds(nextStart));
+        s.EndTime = TimeSpanExtensions.FromSecondsWholeMilliseconds(videoPositionSeconds);
+        var nextStart = SnapCueMilliseconds(s.EndTime.TotalMilliseconds + gapMs);
+        next.SetStartTimeOnly(TimeSpanExtensions.FromMillisecondsWholeMilliseconds(nextStart));
 
         _updateAudioVisualizer = true;
     }
@@ -23850,16 +23900,16 @@ public partial class MainViewModel :
             return;
         }
 
-        var videoPositionSeconds = vp.Position;
+        var videoPositionSeconds = SnapCueSeconds(vp.Position);
         var gapMs = Se.Settings.General.MinimumBetweenLines.GetMilliseconds();
         if (videoPositionSeconds < s.StartTime.TotalSeconds + 0.001)
         {
             return;
         }
 
-        s.EndTime = TimeSpan.FromSeconds(videoPositionSeconds);
-        var nextStart = s.EndTime.TotalMilliseconds + gapMs;
-        next.SetStartTimeOnly(TimeSpan.FromMilliseconds(nextStart));
+        s.EndTime = TimeSpanExtensions.FromSecondsWholeMilliseconds(videoPositionSeconds);
+        var nextStart = SnapCueMilliseconds(s.EndTime.TotalMilliseconds + gapMs);
+        next.SetStartTimeOnly(TimeSpanExtensions.FromMillisecondsWholeMilliseconds(nextStart));
 
         SelectAndScrollToRow(idx + 1);
 
@@ -23883,16 +23933,16 @@ public partial class MainViewModel :
             return;
         }
 
-        var videoPositionSeconds = vp.Position;
+        var videoPositionSeconds = SnapCueSeconds(vp.Position);
         var gapMs = Se.Settings.General.MinimumBetweenLines.GetMilliseconds();
         if (videoPositionSeconds > s.EndTime.TotalSeconds - 0.001)
         {
             return;
         }
 
-        s.SetStartTimeOnly(TimeSpan.FromSeconds(videoPositionSeconds));
-        var previousEnd = s.StartTime.TotalMilliseconds - gapMs;
-        previous.EndTime = TimeSpan.FromMilliseconds(previousEnd);
+        s.SetStartTimeOnly(TimeSpanExtensions.FromSecondsWholeMilliseconds(videoPositionSeconds));
+        var previousEnd = SnapCueMilliseconds(s.StartTime.TotalMilliseconds - gapMs);
+        previous.EndTime = TimeSpanExtensions.FromMillisecondsWholeMilliseconds(previousEnd);
 
         _updateAudioVisualizer = true;
     }
